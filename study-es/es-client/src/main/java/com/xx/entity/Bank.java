@@ -1,4 +1,4 @@
-package com.xx;
+package com.xx.entity;
 
 import lombok.Data;
 
