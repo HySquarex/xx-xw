@@ -22,7 +22,7 @@ public class ESConfig {
     public static String CLOUDID = "your-cloud-id"; // 可选：如果你有 Cloud ID，也可以用另一种方式
     public static String ESURL = "https://2b21e16877c14eb5a7d432bce19d8deb.asia-southeast1.gcp.elastic-cloud.com"; // 替换为你自己的地址
     public static String USERNAME = "elastic";
-    public static String PASSWORD = ""; // 在 Cloud 控制台获取
+    public static String PASSWORD = "n50fdnXVGAj7rjGqxK1l0979"; // 在 Cloud 控制台获取
 
     public static ElasticsearchClient getClient() {
         // 创建凭证提供者

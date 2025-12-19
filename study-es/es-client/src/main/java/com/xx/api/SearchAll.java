@@ -9,7 +9,6 @@ import co.elastic.clients.elasticsearch.security.User;
 import com.xx.config.ESConfig;
 import com.xx.entity.Bank;
 import lombok.extern.slf4j.Slf4j;
-import org.elasticsearch.client.RequestOptions;
 
 import java.io.IOException;
 import java.util.List;
@@ -22,6 +21,10 @@ public class SearchAll {
         SearchRequest request = new SearchRequest.Builder()
                 .index("bank") // 必须指定索引，否则会搜所有索引（不推荐）
                 .build();
+        
+        // 打印DSL语句
+        log.info("DSL语句: {}", request.toString());
+        
         SearchResponse<Bank> response = client.search(request, Bank.class);
         for (Hit<Bank> hit : response.hits().hits()) {
             System.out.println("ID: " + hit.id());

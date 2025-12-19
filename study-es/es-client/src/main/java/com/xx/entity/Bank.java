@@ -21,14 +21,14 @@ import lombok.Data;
 @Data
 public class Bank {
     private int accountNumber;
-    private String firstname;
-    private String address;
     private int balance;
-    private String gender;
-    private String city;
-    private String employer;
-    private String state;
-    private int age;
-    private String email;
+    private String firstname;
     private String lastname;
+    private int age;
+    private String gender;
+    private String address;
+    private String employer;
+    private String email;
+    private String city;
+    private String state;
 }
