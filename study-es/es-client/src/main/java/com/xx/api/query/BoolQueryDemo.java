@@ -1,4 +1,4 @@
-package com.xx.api;
+package com.xx.api.query;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
@@ -10,7 +10,6 @@ import com.xx.entity.Bank;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
-import java.util.List;
 
 /**
  * Bool复合查询示例

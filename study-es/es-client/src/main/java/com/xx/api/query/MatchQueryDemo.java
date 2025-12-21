@@ -1,4 +1,4 @@
-package com.xx.api;
+package com.xx.api.query;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch.core.SearchRequest;

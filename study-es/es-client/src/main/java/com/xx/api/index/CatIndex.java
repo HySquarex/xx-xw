@@ -1,4 +1,4 @@
-package com.xx.api;
+package com.xx.api.index;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch.cat.IndicesResponse;
