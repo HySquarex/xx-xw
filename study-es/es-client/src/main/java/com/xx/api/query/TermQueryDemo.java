@@ -15,6 +15,15 @@ import java.io.IOException;
 /**
  * Term查询示例
  * 匹配某个字段的精确值
+ * 
+ * 示例DSL语句:
+ * {
+ *   "query": {
+ *     "term": {
+ *       "gender": "M"
+ *     }
+ *   }
+ * }
  */
 @Slf4j
 public class TermQueryDemo {

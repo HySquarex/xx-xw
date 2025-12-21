@@ -19,6 +19,18 @@ import java.io.ByteArrayOutputStream;
 /**
  * Range范围查询示例
  * 查询某个字段在指定范围内的文档
+ * 
+ * 示例DSL语句:
+ * {
+ *   "query": {
+ *     "range": {
+ *       "age": {
+ *         "gte": 20,
+ *         "lte": 40
+ *       }
+ *     }
+ *   }
+ * }
  */
 @Slf4j
 public class RangeQueryDemo {

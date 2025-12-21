@@ -15,6 +15,15 @@ import java.io.IOException;
 /**
  * 分页查询示例
  * 对查询结果进行分页处理
+ * 
+ * 示例DSL语句:
+ * {
+ *   "query": {
+ *     "match_all": {}
+ *   },
+ *   "from": 0,
+ *   "size": 3
+ * }
  */
 @Slf4j
 public class PaginationQueryDemo {

@@ -15,6 +15,15 @@ import java.io.IOException;
 /**
  * Match查询示例
  * 全文搜索，会对输入的文本进行分析
+ * 
+ * 示例DSL语句:
+ * {
+ *   "query": {
+ *     "match": {
+ *       "employer": "Pyrami"
+ *     }
+ *   }
+ * }
  */
 @Slf4j
 public class MatchQueryDemo {

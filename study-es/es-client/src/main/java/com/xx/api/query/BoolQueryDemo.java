@@ -14,6 +14,29 @@ import java.io.IOException;
 /**
  * Bool复合查询示例
  * 组合多个查询条件
+ * 
+ * 示例DSL语句:
+ * {
+ *   "query": {
+ *     "bool": {
+ *       "must": [
+ *         {
+ *           "term": {
+ *             "gender": "M"
+ *           }
+ *         },
+ *         {
+ *           "range": {
+ *             "age": {
+ *               "gte": 30,
+ *               "lte": 50
+ *             }
+ *           }
+ *         }
+ *       ]
+ *     }
+ *   }
+ * }
  */
 @Slf4j
 public class BoolQueryDemo {

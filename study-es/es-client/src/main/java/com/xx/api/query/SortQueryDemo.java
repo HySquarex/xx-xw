@@ -20,6 +20,21 @@ import java.util.List;
 /**
  * 排序查询示例
  * 对查询结果进行排序
+ * 
+ * 示例DSL语句:
+ * {
+ *   "query": {
+ *     "match_all": {}
+ *   },
+ *   "sort": [
+ *     {
+ *       "balance": {
+ *         "order": "desc"
+ *       }
+ *     }
+ *   ],
+ *   "size": 5
+ * }
  */
 @Slf4j
 public class SortQueryDemo {

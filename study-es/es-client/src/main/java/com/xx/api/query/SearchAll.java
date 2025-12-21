@@ -10,6 +10,17 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 
+/**
+ * 查询所有文档示例
+ * 最简单的查询方式，不指定任何查询条件
+ * 
+ * 示例DSL语句:
+ * {
+ *   "query": {
+ *     "match_all": {}
+ *   }
+ * }
+ */
 @Slf4j
 public class SearchAll {
     public static void main(String[] args) throws IOException {
