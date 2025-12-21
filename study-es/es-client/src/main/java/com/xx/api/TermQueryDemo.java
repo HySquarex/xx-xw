@@ -28,20 +28,21 @@ public class TermQueryDemo {
     public static void termQueryWithoutLambda(ElasticsearchClient client) throws IOException {
         System.out.println("=== Term Query 不使用 Lambda ===");
 
-        // 构建Term查询 (修复Elasticsearch 8.x版本中的语法)
-        TermQuery termQuery = TermQuery.of(t -> t
-                .field("gender")
-                .value("M"));
+        // 构建Term查询 (完全不使用Lambda表达式)
+        TermQuery.Builder termQueryBuilder = new TermQuery.Builder();
+        termQueryBuilder.field("gender");
+        termQueryBuilder.value("M");
+        TermQuery termQuery = termQueryBuilder.build();
 
-        Query query = new Query.Builder()
-                .term(termQuery)
-                .build();
+        Query.Builder queryBuilder = new Query.Builder();
+        queryBuilder.term(termQuery);
+        Query query = queryBuilder.build();
 
         // 构建搜索请求
-        SearchRequest searchRequest = new SearchRequest.Builder()
-                .index("bank")
-                .query(query)
-                .build();
+        SearchRequest.Builder searchRequestBuilder = new SearchRequest.Builder();
+        searchRequestBuilder.index("bank");
+        searchRequestBuilder.query(query);
+        SearchRequest searchRequest = searchRequestBuilder.build();
 
         // 打印DSL语句
         log.info("DSL语句: {}", searchRequest.toString());

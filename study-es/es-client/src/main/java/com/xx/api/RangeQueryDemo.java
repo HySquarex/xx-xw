@@ -1,16 +1,21 @@
 package com.xx.api;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.elasticsearch._types.query_dsl.NumberRangeQuery;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch._types.query_dsl.RangeQuery;
+import co.elastic.clients.elasticsearch._types.query_dsl.TermQuery;
+import co.elastic.clients.json.jackson.JacksonJsonpMapper;
 import com.xx.config.ESConfig;
 import com.xx.entity.Bank;
 import lombok.extern.slf4j.Slf4j;
+import jakarta.json.stream.JsonGenerator;
 
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
 
 /**
  * Range范围查询示例
@@ -27,24 +32,25 @@ public class RangeQueryDemo {
     public static void rangeQueryWithoutLambda(ElasticsearchClient client) throws IOException {
         System.out.println("=== Range Query 不使用 Lambda ===");
 
-        // 构建Range查询 (修复Elasticsearch 8.x版本中的语法)
-        RangeQuery rangeQuery = RangeQuery.of(r -> r
-                .term(t->t.field("age").gte("20")
-                        .lte("40"))
-                );
+        // 构建Range查询 (完全不使用Lambda表达式)
+        RangeQuery.Builder rangeQueryBuilder = new RangeQuery.Builder();
+        NumberRangeQuery.Builder numberRangeQuery = new NumberRangeQuery.Builder().field("age").gte(20d).lte(40d);
+        rangeQueryBuilder.number(numberRangeQuery.build());
 
-        Query query = new Query.Builder()
-                .range(rangeQuery)
-                .build();
+        RangeQuery rangeQuery = rangeQueryBuilder.build();
+
+        Query.Builder queryBuilder = new Query.Builder();
+        queryBuilder.range(rangeQuery);
+        Query query = queryBuilder.build();
 
         // 构建搜索请求
-        SearchRequest searchRequest = new SearchRequest.Builder()
-                .index("bank")
-                .query(query)
-                .build();
+        SearchRequest.Builder searchRequestBuilder = new SearchRequest.Builder();
+        searchRequestBuilder.index("bank");
+        searchRequestBuilder.query(query);
+        SearchRequest searchRequest = searchRequestBuilder.build();
 
         // 打印DSL语句
-        log.info("DSL语句: {}", searchRequest.toString());
+        log.info("DSL语句: {}", printDSL(searchRequest));
 
         // 执行查询
         SearchResponse<Bank> response = client.search(searchRequest, Bank.class);
@@ -66,7 +72,7 @@ public class RangeQueryDemo {
     public static void rangeQueryWithLambda(ElasticsearchClient client) throws IOException {
         System.out.println("=== Range Query 使用 Lambda ===");
 
-        SearchResponse<Bank> response = client.search(s -> s
+        SearchRequest searchRequest = SearchRequest.of(s -> s
                         .index("bank")
                         .query(q -> q
                                 .range(r -> r
@@ -76,17 +82,37 @@ public class RangeQueryDemo {
                                                 .lte("40"))
 
                                 )
-                        )
-                , Bank.class);
+                        ));
 
         // 打印DSL语句
-        log.info("DSL语句: {}", response.toString());
+        log.info("DSL语句: {}", printDSL(searchRequest));
+
+        SearchResponse<Bank> response = client.search(searchRequest, Bank.class);
 
         // 处理结果
         System.out.println("查询到 " + response.hits().total().value() + " 条记录");
         for (Hit<Bank> hit : response.hits().hits()) {
             System.out.println("ID: " + hit.id() + ", Age: " + hit.source().getAge() + ", Name: " + 
                                hit.source().getFirstname() + " " + hit.source().getLastname());
+        }
+    }
+    
+    /**
+     * 将SearchRequest对象转换为DSL字符串
+     * 
+     * @param searchRequest 搜索请求对象
+     * @return DSL字符串
+     */
+    private static String printDSL(SearchRequest searchRequest) {
+        try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+            JacksonJsonpMapper mapper = new JacksonJsonpMapper();
+            JsonGenerator generator = mapper.jsonProvider().createGenerator(baos);
+            mapper.serialize(searchRequest, generator);
+            generator.close();
+            return baos.toString();
+        } catch (Exception e) {
+            log.error("DSL语句打印异常: {}", e.getMessage(), e);
+            return "Error generating DSL";
         }
     }
 

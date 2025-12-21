@@ -28,20 +28,21 @@ public class MatchQueryDemo {
     public static void matchQueryWithoutLambda(ElasticsearchClient client) throws IOException {
         System.out.println("=== Match Query 不使用 Lambda ===");
 
-        // 构建Match查询 (修复Elasticsearch 8.x版本中的语法)
-        MatchQuery matchQuery = MatchQuery.of(m -> m
-                .field("employer")
-                .query("Pyrami"));
+        // 构建Match查询 (完全不使用Lambda表达式)
+        MatchQuery.Builder matchQueryBuilder = new MatchQuery.Builder();
+        matchQueryBuilder.field("employer");
+        matchQueryBuilder.query("Pyrami");
+        MatchQuery matchQuery = matchQueryBuilder.build();
 
-        Query query = new Query.Builder()
-                .match(matchQuery)
-                .build();
+        Query.Builder queryBuilder = new Query.Builder();
+        queryBuilder.match(matchQuery);
+        Query query = queryBuilder.build();
 
         // 构建搜索请求
-        SearchRequest searchRequest = new SearchRequest.Builder()
-                .index("bank")
-                .query(query)
-                .build();
+        SearchRequest.Builder searchRequestBuilder = new SearchRequest.Builder();
+        searchRequestBuilder.index("bank");
+        searchRequestBuilder.query(query);
+        SearchRequest searchRequest = searchRequestBuilder.build();
 
         // 打印DSL语句
         log.info("DSL语句: {}", searchRequest.toString());

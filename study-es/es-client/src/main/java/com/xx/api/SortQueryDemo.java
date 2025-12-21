@@ -36,22 +36,28 @@ public class SortQueryDemo {
         MatchAllQuery matchAllQuery = new MatchAllQuery.Builder().build();
         Query query = new Query.Builder().matchAll(matchAllQuery).build();
 
-        // 构建排序选项 (修复Elasticsearch 8.x版本中的语法)
-        SortOptions sortOptions = SortOptions.of(so -> so
-                .field(f -> f
-                        .field("balance")
-                        .order(SortOrder.Desc)));
-
+        // 构建排序选项 (完全不使用Lambda表达式)
         List<SortOptions> sortOptionsList = new ArrayList<>();
+        
+        // 使用FieldSort构建排序选项
+        FieldSort.Builder fieldSortBuilder = new FieldSort.Builder();
+        fieldSortBuilder.field("balance");
+        fieldSortBuilder.order(SortOrder.Desc);
+        FieldSort fieldSort = fieldSortBuilder.build();
+        
+        SortOptions.Builder sortOptionsBuilder = new SortOptions.Builder();
+        sortOptionsBuilder.field(fieldSort);
+        SortOptions sortOptions = sortOptionsBuilder.build();
+        
         sortOptionsList.add(sortOptions);
 
         // 构建搜索请求
-        SearchRequest searchRequest = new SearchRequest.Builder()
-                .index("bank")
-                .query(query)
-                .sort(sortOptionsList)
-                .size(5) // 限制返回5条记录
-                .build();
+        SearchRequest.Builder searchRequestBuilder = new SearchRequest.Builder();
+        searchRequestBuilder.index("bank");
+        searchRequestBuilder.query(query);
+        searchRequestBuilder.sort(sortOptionsList);
+        searchRequestBuilder.size(5); // 限制返回5条记录
+        SearchRequest searchRequest = searchRequestBuilder.build();
 
         // 打印DSL语句
         log.info("DSL语句: {}", searchRequest.toString());
