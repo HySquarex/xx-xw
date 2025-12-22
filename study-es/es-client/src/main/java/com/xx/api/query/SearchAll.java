@@ -1,19 +1,26 @@
-package com.xx.api;
+package com.xx.api.query;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.Hit;
-import co.elastic.clients.elasticsearch.core.search.HitsMetadata;
-import co.elastic.clients.elasticsearch.security.User;
 import com.xx.config.ESConfig;
 import com.xx.entity.Bank;
 import lombok.extern.slf4j.Slf4j;
-import org.elasticsearch.client.RequestOptions;
 
 import java.io.IOException;
-import java.util.List;
 
+/**
+ * 查询所有文档示例
+ * 最简单的查询方式，不指定任何查询条件
+ * 
+ * 示例DSL语句:
+ * {
+ *   "query": {
+ *     "match_all": {}
+ *   }
+ * }
+ */
 @Slf4j
 public class SearchAll {
     public static void main(String[] args) throws IOException {
@@ -22,6 +29,10 @@ public class SearchAll {
         SearchRequest request = new SearchRequest.Builder()
                 .index("bank") // 必须指定索引，否则会搜所有索引（不推荐）
                 .build();
+        
+        // 打印DSL语句
+        log.info("DSL语句: {}", request.toString());
+        
         SearchResponse<Bank> response = client.search(request, Bank.class);
         for (Hit<Bank> hit : response.hits().hits()) {
             System.out.println("ID: " + hit.id());
