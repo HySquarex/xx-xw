@@ -58,9 +58,11 @@ public class ESConfig {
         // 创建传输层
         ElasticsearchTransport transport = new RestClientTransport(
                 restClient, jsonpMapper);
+        // 创建日志传输层
+        LoggingTransport loggingTransport = new LoggingTransport(transport);
 
-        // 创建客户端
-        ElasticsearchClient client = new ElasticsearchClient(transport);
+        // 创建客户端 （使用日志传输层，如果需要打印日志，更推荐直接打印searchRequest）
+        ElasticsearchClient client = new ElasticsearchClient(loggingTransport);
 
         // 使用 client...
         // 测试连接

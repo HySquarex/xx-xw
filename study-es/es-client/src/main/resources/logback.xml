@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration debug="true">
+    <!-- 控制台输出（移除 Filter，避免类加载错误） -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{60} - %msg%n</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+
+
+     <!--通过http传输输出es的查询日志，但是干扰太多，不易读，所以不推荐，更推荐直接使用log打印searchRequest的方式实现-->
+    <logger name="org.apache.http.wire" level="DEBUG" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+    </logger>
+
+
+    <!-- 根日志：设为 DEBUG 确保所有日志能输出 -->
+    <root level="info">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>
