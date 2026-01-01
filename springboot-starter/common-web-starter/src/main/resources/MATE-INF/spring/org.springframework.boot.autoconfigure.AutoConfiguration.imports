@@ -1,0 +1,2 @@
+# springboot版本>2.7d的时候使用这个配置
+com.study.starter.common.web.config.CommonWebAutoConfig

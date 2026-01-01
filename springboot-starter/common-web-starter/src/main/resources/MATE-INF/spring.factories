@@ -1,0 +1,3 @@
+# springboot版本 < 2.7，则在 META-INF/spring.factories
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
+com.study.starter.common.web.config.CommonWebAutoConfig
