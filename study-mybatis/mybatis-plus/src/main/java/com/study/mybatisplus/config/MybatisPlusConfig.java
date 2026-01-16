@@ -1,0 +1,58 @@
+package com.study.mybatisplus.config;
+
+import com.baomidou.mybatisplus.autoconfigure.ConfigurationCustomizer;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.study.mybatisplus.intercepter.OrderTestInterceptor;
+import com.study.mybatisplus.intercepter.SqlTimeInterceptor;
+import com.study.mybatisplus.intercepter.sql.SqlPrintInterceptor;
+import com.study.mybatisplus.intercepter.sql.SqlPrintInterceptorStatementHandlerParameterize;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * @author hanyangyang
+ * @since 2026/1/17
+ **/
+@Configuration
+public class MybatisPlusConfig {
+
+    /**
+     * 拦截器完全可以通过 @Bean 的方式直接注册到 MyBatis-Plus（或 MyBatis）中，
+     * MybatisAutoConfiguration/MybatisPlusAutoConfiguration
+     * 它会在创建 SqlSessionFactory 时，扫描 Spring 容器中所有 Interceptor 类型的 Bean 并添加到mybatis拦截器中
+     * @return
+     */
+    @Bean
+    public SqlPrintInterceptor sqlPrintInterceptor(){
+        return new SqlPrintInterceptor();
+    }
+
+    /**
+     * 在mybatis plus 环境下自定义mybatis配置 并添加拦截器
+     * @return
+     */
+    @Bean
+    public ConfigurationCustomizer configurationCustomizer(){
+        return  configuration -> {
+            configuration.addInterceptor(new SqlTimeInterceptor());
+            configuration.addInterceptor(new SqlPrintInterceptorStatementHandlerParameterize());
+            configuration.addInterceptor(new OrderTestInterceptor());
+        };
+    }
+
+    /**
+     * 配置mybatis plus插件，插件需要实现Mybatis plus 提供的InnerInterceptor 接口
+     * 默认下，Mybatis plus 只向mybatis中注册了一个插件，就是MybatisPlusInteceptor,其他的插件可以通过实现提供的InnerInterceptor接口
+     * 然后添加到MybatisPlusInterceptor中来完成注册
+     * MyBatis-Plus 并没有“绕过” MyBatis 插件，而是：自己实现了一个 MyBatis 的 Interceptor 即 com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor
+     * 在这个 Interceptor 内部维护一个 List<InnerInterceptor> 所有具体功能（分页、多租户、乐观锁等）都以 InnerInterceptor 形式注册进来
+     * 在 intercept() 方法中，按顺序调用这些 InnerInterceptor 形成 责任链（Chain of Responsibility）
+     * @return
+     */
+    @Bean
+    public MybatisPlusInterceptor mybatisPlusInterceptor(){
+        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+        return interceptor;
+    }
+
+}
