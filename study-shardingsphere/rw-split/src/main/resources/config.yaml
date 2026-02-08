@@ -42,6 +42,7 @@ dataSources:
 # 规则配置
 rules:
   # 读写分离的时候也需要加上这个规则，这个规则就相当于告诉ShardingSphere，我所有的表都去readwrite_ds 这个逻辑数据库中去查找
+  # 需要添加这个配置的原因是在5.4.0之后单表不再自动加载，可以查看FAQ文档https://shardingsphere.apache.org/document/5.5.2/cn/faq/#%E5%8D%95%E8%A1%A8
   - !SINGLE
     tables:
       # MySQL 风格
