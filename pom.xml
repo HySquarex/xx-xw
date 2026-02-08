@@ -20,6 +20,7 @@
         <module>study-es</module>
         <module>study-mybatis</module>
         <module>springboot-starter</module>
+        <module>study-shardingsphere</module>
     </modules>
 
     <properties>

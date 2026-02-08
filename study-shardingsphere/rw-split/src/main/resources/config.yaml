@@ -1,0 +1,71 @@
+# 逻辑数据数据库名称，可以不配置，默认logic_db
+#databaseName: logic_db
+
+# 不配置则默认单机模式
+#mode:
+#  # 运行模式类型。可选配置：Standalone、Cluster
+#  type: Standalone
+#  repository:
+#    type: JDBC  # 使用 JDBC 方式存储元数据（实际是从数据源读取）
+
+
+# 数据源配置
+dataSources:
+  # 数据源完成名称
+  write_ds:
+    # 数据源完整类名
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    # # 数据库驱动类名，以数据库连接池自身配置为准
+    driverClassName: com.mysql.cj.jdbc.Driver
+    # 数据库 URL 连接，以数据库连接池自身配置为准
+    jdbcUrl: jdbc:mysql://localhost:3306/write_db?useUnicode=true&characterEncoding=UTF-8&rewriteBatchedStatements=true&allowMultiQueries=true&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: root
+    password: root
+    connectionTimeoutMilliseconds: 30000
+    idleTimeoutMilliseconds: 60000
+    maxLifetimeMilliseconds: 1800000
+    maxPoolSize: 50
+    minPoolSize: 1
+
+  read_ds:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    jdbcUrl: jdbc:mysql://localhost:3306/read_db?useUnicode=true&characterEncoding=UTF-8&rewriteBatchedStatements=true&allowMultiQueries=true&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: root
+    password: root
+    connectionTimeoutMilliseconds: 30000
+    idleTimeoutMilliseconds: 60000
+    maxLifetimeMilliseconds: 1800000
+    maxPoolSize: 50
+    minPoolSize: 1
+
+# 规则配置
+rules:
+  # 读写分离的时候也需要加上这个规则，这个规则就相当于告诉ShardingSphere，我所有的表都去readwrite_ds 这个逻辑数据库中去查找
+  - !SINGLE
+    tables:
+      # MySQL 风格
+      - "*.*" # 加载全部单表
+    defaultDataSource: readwrite_ds # 默认数据源，仅在执行 CREATE TABLE 创建单表时有效。缺失值为空，表示随机单播路由。
+
+  # 读写分离规则
+  - !READWRITE_SPLITTING
+    dataSourceGroups:
+      # 读写分离逻辑数据源名称
+      readwrite_ds:
+        #写库数据源名称
+        writeDataSourceName: write_ds
+        #读库数据源名称
+        readDataSourceNames:
+          - read_ds
+        #事务内读请求的路由策略，可选值：PRIMARY（路由至主库）、FIXED（同一事务内路由至固定数据源）、DYNAMIC（同一事务内路由至非固定数据源）。默认值：DYNAMIC
+        transactionalReadQueryStrategy: PRIMARY
+        loadBalancerName: random
+    #负载均衡算法配置
+    loadBalancers:
+      # 负载均衡算法名称
+      random:
+        # 负载均衡算法类型docker
+        type: RANDOM
+props:
+  sql-show: true
