@@ -42,6 +42,12 @@ const routes = [
         component: () => import('@/views/SensitiveWordMaintain.vue'),
         meta: { title: '敏感词维护' },
       },
+      {
+        path: 'order/management',
+        name: 'OrderManagement',
+        component: () => import('@/views/OrderManagement.vue'),
+        meta: { title: '订单管理' },
+      },
     ],
   },
 ]

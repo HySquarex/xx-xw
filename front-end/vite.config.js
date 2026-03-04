@@ -12,8 +12,16 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      // 订单管理服务 - 明确指定路径重写
+      '/api/orders': {
+        target: 'http://localhost:8082',
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
+      //其他API服务（保持向后兼容）
       '/api': {
-        target: 'http://localhost:9201',
+        target: 'http://localhost:8081',
         changeOrigin: true,
       },
     },

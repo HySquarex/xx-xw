@@ -10,12 +10,16 @@
         class="nav-menu"
         router
       >
-        <el-sub-menu index="main">
-          <template #title>功能菜单</template>
+        <el-sub-menu index="content">
+          <template #title>内容管理</template>
           <el-menu-item index="/">首页（文章搜索）</el-menu-item>
           <el-menu-item index="/article/edit">写文章</el-menu-item>
           <el-menu-item index="/sensitive-word/check">敏感词检测</el-menu-item>
           <el-menu-item index="/sensitive-word/maintain">敏感词维护</el-menu-item>
+        </el-sub-menu>
+        <el-sub-menu index="ecommerce">
+          <template #title>电商管理</template>
+          <el-menu-item index="/order/management">订单管理</el-menu-item>
         </el-sub-menu>
       </el-menu>
     </el-header>
@@ -43,6 +47,7 @@ const activeMenu = computed(() => {
   if (p.startsWith('/article/edit')) return '/article/edit'
   if (p.startsWith('/sensitive-word/check')) return '/sensitive-word/check'
   if (p.startsWith('/sensitive-word/maintain')) return '/sensitive-word/maintain'
+  if (p.startsWith('/order/management')) return '/order/management'
   return p || '/'
 })
 </script>

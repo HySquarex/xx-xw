@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.study.mpp.mapper.OrderMapper">
+
+    <resultMap id="BaseResultMap" type="com.study.mpp.entity.Order">
+            <id property="orderId" column="order_id" />
+            <result property="orderSn" column="order_sn" />
+            <result property="userId" column="user_id" />
+            <result property="userName" column="user_name" />
+            <result property="userPhone" column="user_phone" />
+            <result property="userAddress" column="user_address" />
+            <result property="userRemark" column="user_remark" />
+            <result property="totalAmount" column="total_amount" />
+            <result property="goodsAmount" column="goods_amount" />
+            <result property="freightAmount" column="freight_amount" />
+            <result property="discountAmount" column="discount_amount" />
+            <result property="payAmount" column="pay_amount" />
+            <result property="payType" column="pay_type" />
+            <result property="payStatus" column="pay_status" />
+            <result property="payTime" column="pay_time" />
+            <result property="orderStatus" column="order_status" />
+            <result property="deliveryStatus" column="delivery_status" />
+            <result property="deliverySn" column="delivery_sn" />
+            <result property="deliveryCompany" column="delivery_company" />
+            <result property="deliveryTime" column="delivery_time" />
+            <result property="receiveTime" column="receive_time" />
+            <result property="createTime" column="create_time" />
+            <result property="updateTime" column="update_time" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        order_id,order_sn,user_id,user_name,user_phone,user_address,
+        user_remark,total_amount,goods_amount,freight_amount,discount_amount,
+        pay_amount,pay_type,pay_status,pay_time,order_status,
+        delivery_status,delivery_sn,delivery_company,delivery_time,receive_time,
+        create_time,update_time
+    </sql>
+</mapper>

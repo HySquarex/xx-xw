@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.study.mpp.mapper.OrderItemMapper">
+
+    <resultMap id="BaseResultMap" type="com.study.mpp.entity.OrderItem">
+            <id property="itemId" column="item_id" />
+            <result property="orderId" column="order_id" />
+            <result property="goodsId" column="goods_id" />
+            <result property="goodsName" column="goods_name" />
+            <result property="goodsSpec" column="goods_spec" />
+            <result property="goodsPrice" column="goods_price" />
+            <result property="goodsNum" column="goods_num" />
+            <result property="goodsTotalPrice" column="goods_total_price" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        item_id,order_id,goods_id,goods_name,goods_spec,goods_price,
+        goods_num,goods_total_price
+    </sql>
+</mapper>
