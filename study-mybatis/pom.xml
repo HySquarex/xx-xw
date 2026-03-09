@@ -23,6 +23,8 @@
     <modules>
         <module>mybatis-plus</module>
         <module>mp-project</module>
+        <module>native-mybatis</module>
+        <module>pure-mybatis</module>
     </modules>
 
 

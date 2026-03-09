@@ -25,10 +25,13 @@
 
     <properties>
         <skipt.test>true</skipt.test>
-        <mybatisplus.version>3.5.15</mybatisplus.version>
+
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!--匹配mp 3.5.15-->
+        <mybatis.version>3.5.19</mybatis.version>
+        <mybatisplus.version>3.5.15</mybatisplus.version>
     </properties>
 
     <repositories>
@@ -55,6 +58,11 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.mybatis</groupId>
+                <artifactId>mybatis</artifactId>
+                <version>${mybatis.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-bom</artifactId>
