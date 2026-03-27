@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.study.mpp.mapper.EncryptFuzzySearchMapper">
+
+    <resultMap id="BaseResultMap" type="com.study.mpp.service.EncryptFuzzySearchService">
+            <id property="id" column="id" />
+            <result property="encryptPhone" column="encrypt_phone" />
+            <result property="searchPhone" column="search_phone" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,encrypt_phone,search_phone
+    </sql>
+</mapper>
