@@ -17,6 +17,8 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>java-base</module>
+        <module>study-rocketmq</module>
         <module>study-es</module>
         <module>study-mybatis</module>
         <module>springboot-starter</module>
