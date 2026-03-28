@@ -1,0 +1,114 @@
+server:
+  port: 8082  # 订单服务端口
+
+spring:
+  application:
+    name: order-service  # 服务名称（用于 Nacos 注册）
+  profiles:
+    active: dev  # 激活的开发环境
+  cloud:
+    nacos:
+      discovery:
+        # Nacos 服务器地址
+        server-addr: localhost:8848
+        # 服务分组
+        group: DEFAULT_GROUP
+        # 命名空间 ID（留空使用默认）
+        namespace: ""
+        # 是否启用自动注册
+        enabled: true
+      config:
+        # Nacos 配置中心地址
+        server-addr: localhost:8848
+        # 配置文件前缀
+        file-extension: yaml
+        # 共享配置
+        shared-configs:
+          - data-id: common-config.yaml
+            refresh: true
+    sentinel:
+      # Sentinel 控制台地址
+      transport:
+        dashboard: localhost:8080
+      # 懒加载，启动时不立即连接 Sentinel
+      eager: true
+  # 数据库配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/order_service?characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: root
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+# MyBatis Plus 配置
+mybatis-plus:
+  # Mapper XML 文件位置
+  mapper-locations: classpath*:/mapper/**/*.xml
+  # 实体类包路径
+  type-aliases-package: com.xx.order.entity
+  configuration:
+    # 开启驼峰命名转换
+    map-underscore-to-camel-case: true
+    # 打印 SQL 日志
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      # 主键类型：自增
+      id-type: auto
+      # 逻辑删除字段值
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# Seata 配置（分布式事务）
+seata:
+  # Seata 应用 ID
+  application-id: order-service
+  # Seata 事务组
+  tx-service-group: my_test_tx_group
+  # 服务配置
+  service:
+    vgroup-mapping:
+      # 事务组与 Seata Server 的映射关系
+      my_test_tx_group: default
+    grouplist:
+      default: localhost:8091
+  # registry 配置
+  registry:
+    type: nacos
+    nacos:
+      server-addr: localhost:8848
+      namespace: ""
+      group: SEATA_GROUP
+      application: seata-server
+  # config 配置
+  config:
+    type: nacos
+    nacos:
+      server-addr: localhost:8848
+      namespace: ""
+      group: SEATA_GROUP
+      data-id: seataServer.properties
+
+# 管理端点配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.xx.order: DEBUG
+    io.seata: INFO
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n'
