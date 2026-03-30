@@ -1,6 +1,6 @@
 import request from './request'
 
-// 订单相关API（使用统一的 `request` 实例，已在 `request.js` 中配置 baseURL 和响应处理）
+// 订单相关 API（使用统一的 `request` 实例，已在 `request.js` 中配置 baseURL 和响应处理）
 
 /**
  * 分页查询订单列表

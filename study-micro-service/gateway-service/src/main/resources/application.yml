@@ -31,35 +31,22 @@ spring:
             allowedHeaders: "*"
             # 预检请求缓存时间（秒）
             maxAge: 3600
-#      # 路由配置
+      # 路由配置
       routes:
-        # 用户服务路由
+        # 用户服务路由（直接使用静态 URI，不依赖 Nacos 服务发现）
         - id: user-service
-          uri: lb://user-service  # lb 表示负载均衡
+          uri: http://localhost:8081
           predicates:
-            - Path=/api/user/**  # 路径匹配
+            - Path=/api/user/**
           filters:
-            - StripPrefix=0  # 不剥离路径前缀
+            - StripPrefix=0
         # 订单服务路由
         - id: order-service
-          uri: lb://order-service
+          uri: http://localhost:8082
           predicates:
             - Path=/api/order/**
           filters:
             - StripPrefix=0
-#            - name: RequestRateLimiter
-#              args:
-#                redis-rate-limiter.replenishRate: 5
-#                redis-rate-limiter.burstCapacity: 10
-      # 默认过滤器
-      default-filters:
-        # 添加响应头
-        - AddResponseHeader=X-Gateway, Spring-Cloud-Gateway
-        # 请求耗时统计
-        - name: Retry
-          args:
-            retries: 1
-            statuses: BAD_GATEWAY
 
 # 管理端点配置
 management:
@@ -78,6 +65,7 @@ logging:
   level:
     root: INFO
     org.springframework.cloud.gateway: DEBUG
+    org.springframework.web.reactive: DEBUG
   pattern:
     #console: "%clr(%d{yyyy-MM-dd HH:mm:ss}){red}-[%thread] %-5level %logger{50} - %msg%n"
     console: "%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(%5p) %clr(${PID:- }){magenta} %clr(---){faint} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %m%n%wEx"

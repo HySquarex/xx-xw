@@ -1,0 +1,113 @@
+server:
+  port: 8082  # 订单服务端口
+
+spring:
+  application:
+    name: order-service
+  profiles:
+    active: dev
+  cloud:
+
+    nacos:
+      discovery:
+        # Nacos 服务器地址
+        server-addr: localhost:8848
+        # 服务分组
+        group: DEFAULT_GROUP
+        # 命名空间 ID（留空使用默认）
+        namespace: ""
+        # 是否启用自动注册
+        enabled: true
+      config:
+        import-check:
+          enabled: false
+        # Nacos 配置中心地址
+        server-addr: localhost:8848
+        # 配置文件前缀
+        file-extension: yaml
+        # 共享配置
+        shared-configs:
+          - data-id: common-config.yaml
+            refresh: true
+
+    sentinel:
+      # Sentinel 控制台地址
+      transport:
+        dashboard: localhost:8080
+      # 懒加载，启动时不立即连接 Sentinel
+      eager: true
+  # 数据库配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/order_service?characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: root
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+# MyBatis Plus 配置
+mybatis-plus:
+  # Mapper XML 文件位置
+  mapper-locations: classpath*:/mapper/**/*.xml
+  # 实体类包路径
+  type-aliases-package: com.xx.order.entity
+  configuration:
+    # 开启驼峰命名转换
+    map-underscore-to-camel-case: true
+    # 打印 SQL 日志
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      # 主键类型：自增
+      id-type: auto
+      # 逻辑删除字段值
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# Seata 配置（分布式事务）
+seata:
+  application-id: order-service
+  # 事务分组，和vgroup-mapping的子key需要对应好，通过这个去注册中心中查找seata-server的信息
+  tx-service-group: default_tx_group
+  service:
+    # 事务组映射
+    vgroup-mapping:
+      # 事务组名称：集群名称
+      default_tx_group: my-seata
+    # 兜底的goruplist，如果从注册中心获取失败，或者使用file的时候，将通过事务组找到对应的集群名称，然后根据集群名称在grouplist中找集群信息
+    grouplist:
+      default: localhost:8092
+  registry:
+    # 注册中心类型:file
+    #type: file
+    # 注册中心类型：nacos,需要配置下面nacos信息
+    type: nacos
+    nacos:
+      server-addr: localhost:8848
+      group: SEATA_GROUP
+  config:
+    type: file
+  enabled: true
+
+# 管理端点配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.xx.order: DEBUG
+    io.seata: INFO
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n'

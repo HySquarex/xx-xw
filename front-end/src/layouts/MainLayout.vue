@@ -21,6 +21,12 @@
           <template #title>电商管理</template>
           <el-menu-item index="/order/management">订单管理</el-menu-item>
         </el-sub-menu>
+        <el-sub-menu index="micro-service">
+          <template #title>微服务管理</template>
+          <el-menu-item index="/micro-service/user">用户服务</el-menu-item>
+          <el-menu-item index="/micro-service/order">订单服务</el-menu-item>
+          <el-menu-item index="/micro-service/health">服务健康</el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-header>
     <el-main class="main">
@@ -47,7 +53,7 @@ const activeMenu = computed(() => {
   if (p.startsWith('/article/edit')) return '/article/edit'
   if (p.startsWith('/sensitive-word/check')) return '/sensitive-word/check'
   if (p.startsWith('/sensitive-word/maintain')) return '/sensitive-word/maintain'
-  if (p.startsWith('/order/management')) return '/order/management'
+  if (p.startsWith('/micro-service/')) return p
   return p || '/'
 })
 </script>

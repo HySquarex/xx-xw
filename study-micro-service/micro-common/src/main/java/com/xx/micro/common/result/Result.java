@@ -33,7 +33,7 @@ public class Result<T> implements Serializable {
     /**
      * 私有构造函数，强制使用静态方法构建
      */
-    private Result() {
+    public Result() {
     }
 
     /**

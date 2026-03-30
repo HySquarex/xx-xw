@@ -57,6 +57,70 @@ front-end/
 - 首页为静态欢迎页，仅展示文案与基础布局，无接口请求。
 - 如需扩展页面，在 `src/views/` 下新增组件并在 `src/router/index.js` 中配置路由即可。
 
+## 微服务管理模块（新增）
+
+新增了顶级菜单"微服务管理"，通过独立的 API 路径访问新的微服务项目，**不影响原有项目功能**。
+
+### 访问路径说明
+
+- **原有项目接口**：继续使用 `/api` 前缀，访问 `http://localhost:8081`
+- **新增微服务项目接口**：使用 `/micro-api` 前缀，通过 Gateway 网关（`http://localhost:9000`）访问
+
+### 子模块功能
+
+#### 1. 用户服务 (`/micro-service/user`)
+- **功能**：用户注册、用户查询
+- **接口路径**：`/micro-api/user/*`
+- **页面**：`src/views/micro-service/UserManagement.vue`
+
+#### 2. 订单服务 (`/micro-service/order`)
+- **功能**：订单创建、订单查询
+- **接口路径**：`/micro-api/order/*`
+- **页面**：`src/views/micro-service/OrderManagement.vue`
+
+#### 3. 服务健康 (`/micro-service/health`)
+- **功能**：检查各微服务健康状态
+- **监控**：用户服务、订单服务、Nacos 注册中心、API 网关
+- **页面**：`src/views/micro-service/ServiceHealth.vue`
+
+### API 文件结构
+
+```
+src/api/
+├── request.js          # 原有项目请求实例（访问 8081 端口）
+├── micro-request.js    # 微服务项目请求实例（访问 9000 端口网关）
+├── user.js             # 用户服务 API（使用 micro-request）
+└── order.js            # 订单服务 API（使用 micro-request）
+```
+
+### 调用示例
+
+```javascript
+// 调用微服务的用户接口
+import { userRegister, getUserById } from '@/api/user'
+
+// 调用微服务的订单接口
+import { createOrder, getOrderById } from '@/api/order'
+```
+
+### Vite 代理配置
+
+```javascript
+proxy: {
+  // 原有项目 API（保持向后兼容）
+  '/api': {
+    target: 'http://localhost:8081',
+    changeOrigin: true,
+  },
+  // 新增微服务项目 API - 通过 Gateway 网关访问
+  '/micro-api': {
+    target: 'http://localhost:9000',
+    changeOrigin: true,
+    rewrite: (path) => path.replace(/^\/micro-api/, '/api'),
+  },
+}
+```
+
 ## 特殊处理
 
 ### Long 类型 ID 精度问题处理

@@ -42,11 +42,39 @@ const routes = [
         component: () => import('@/views/SensitiveWordMaintain.vue'),
         meta: { title: '敏感词维护' },
       },
+        // 电商管理路由模块
       {
         path: 'order/management',
         name: 'OrderManagement',
         component: () => import('@/views/OrderManagement.vue'),
         meta: { title: '订单管理' },
+      },
+      // 微服务管理模块路由
+      {
+        path: 'micro-service',
+        name: 'MicroService',
+        redirect: '/micro-service/user',
+        meta: { title: '微服务管理' },
+        children: [
+          {
+            path: 'user',
+            name: 'UserService',
+            component: () => import('@/views/micro-service/UserManagement.vue'),
+            meta: { title: '用户服务' },
+          },
+          {
+            path: 'order',
+            name: 'OrderService',
+            component: () => import('@/views/micro-service/OrderManagement.vue'),
+            meta: { title: '订单服务' },
+          },
+          {
+            path: 'health',
+            name: 'ServiceHealth',
+            component: () => import('@/views/micro-service/ServiceHealth.vue'),
+            meta: { title: '服务健康' },
+          },
+        ],
       },
     ],
   },
