@@ -74,6 +74,12 @@ const routes = [
             component: () => import('@/views/micro-service/ServiceHealth.vue'),
             meta: { title: '服务健康' },
           },
+          {
+            path: 'tcc-inventory',
+            name: 'TCCInventory',
+            component: () => import('@/views/micro-service/TCCInventory.vue'),
+            meta: { title: 'TCC 库存演示' },
+          },
         ],
       },
     ],
