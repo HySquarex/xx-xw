@@ -28,10 +28,13 @@ microRequest.interceptors.response.use(
     const code = data?.code
     if (code !== undefined && !SUCCESS_CODES.includes(code)) {
       return Promise.reject(new Error(data.msg || '请求失败'))
+
     }
-    return data?.data !== undefined ? data.data : data
+    return data
   },
-  (err) => Promise.reject(err.response?.data?.msg || err.message || '网络错误')
+  error => {
+    return Promise.reject(error)
+  }
 )
 
 export default microRequest

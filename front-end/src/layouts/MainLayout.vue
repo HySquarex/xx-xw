@@ -26,6 +26,7 @@
           <el-menu-item index="/micro-service/user">用户服务</el-menu-item>
           <el-menu-item index="/micro-service/order">订单服务</el-menu-item>
           <el-menu-item index="/micro-service/health">服务健康</el-menu-item>
+          <el-menu-item index="/micro-service/tcc-purchase">TCC 购买测试</el-menu-item>
         </el-sub-menu>
       </el-menu>
     </el-header>

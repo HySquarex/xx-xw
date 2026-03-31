@@ -68,7 +68,7 @@ seata:
     vgroup-mapping:
       default_tx_group: my-seata
     grouplist:
-      default: localhost:8092
+      default: localhost:8091
   registry:
     type: nacos
     nacos:
@@ -77,6 +77,11 @@ seata:
   config:
     type: file
   enabled: true
+  client:
+    rm:
+      report-success-enable: true
+      # TCC 模式不需要数据源代理
+      data-source-proxy-mode: none
 
 
 # 管理端点配置

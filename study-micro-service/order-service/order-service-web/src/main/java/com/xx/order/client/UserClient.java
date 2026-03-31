@@ -39,4 +39,32 @@ public interface UserClient {
      */
     @PostMapping("/api/user/deduct-balance")
     Result<Void> deductBalance(@RequestParam("userId") Long userId, @RequestParam("amount") java.math.BigDecimal amount);
+
+    /**
+     * TCC Try: 冻结用户余额
+     *
+     * @param userId 用户 ID
+     * @param amount 冻结金额
+     * @return 冻结结果
+     */
+    @PostMapping("/api/user/tcc/try-freeze")
+    Result<Boolean> tryFreeze(@RequestParam("userId") Long userId, @RequestParam("amount") java.math.BigDecimal amount);
+
+    /**
+     * TCC Confirm: 确认扣减余额
+     *
+     * @param orderId 订单 ID
+     * @return 确认结果
+     */
+    @PostMapping("/api/user/tcc/confirm-freeze")
+    Result<Boolean> confirmFreeze(@RequestParam("orderId") Long orderId);
+
+    /**
+     * TCC Cancel: 取消冻结余额
+     *
+     * @param orderId 订单 ID
+     * @return 取消结果
+     */
+    @PostMapping("/api/user/tcc/cancel-freeze")
+    Result<Boolean> cancelFreeze(@RequestParam("orderId") Long orderId);
 }

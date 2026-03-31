@@ -59,7 +59,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             throw new BusinessException("用户不存在");
         }
 
-        // 2. 扣减用户余额（这是写操作，需要分布式事务）
+        // 2. 扣减用户余额（Seata AT 模式，自动回滚）
         var deductResult = userClient.deductBalance(request.getUserId(), request.getAmount());
         if (deductResult == null || deductResult.getCode() != 200) {
             String errorMsg = deductResult != null ? deductResult.getMessage() : "扣减余额服务无响应";
@@ -82,8 +82,6 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         this.save(order);
         log.info("订单创建成功，订单号：{}", order.getOrderNo());
 
-        // 模拟失败，看一下分布式事务是否会滚
-        int i = 1 / 0;
         // 7. 返回响应
         return convertToResponse(order, user.getUsername());
     }
@@ -143,7 +141,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
      */
     private OrderResponse convertToResponse(Order order, String username) {
         OrderResponse response = new OrderResponse();
-        BeanUtils.copyProperties(order, response);
+        if (order != null) {
+            BeanUtils.copyProperties(order, response);
+        }
         response.setUsername(username);
         return response;
     }

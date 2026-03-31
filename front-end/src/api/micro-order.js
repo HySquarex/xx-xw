@@ -35,3 +35,16 @@ export function orderHealth() {
     method: 'get'
   })
 }
+
+/**
+ * TCC 模式购买商品（微服务）
+ * @param {Object} data 购买信息
+ * @returns {Promise}
+ */
+export function tccPurchase(data) {
+  return microRequest({
+    url: '/order/purchase',
+    method: 'post',
+    data
+  })
+}

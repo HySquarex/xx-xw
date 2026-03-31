@@ -98,7 +98,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
      * @param amount 扣减金额
      */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void deductBalance(Long userId, BigDecimal amount) {
         log.info("开始扣减用户余额：userId={}, amount={}", userId, amount);
         

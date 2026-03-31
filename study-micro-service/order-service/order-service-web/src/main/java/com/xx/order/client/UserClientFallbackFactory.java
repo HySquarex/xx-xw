@@ -54,6 +54,39 @@ public class UserClientFallbackFactory implements FallbackFactory<UserClient> {
                 result.setMessage("余额扣减服务暂时不可用，订单创建失败");
                 return result;
             }
+
+            @Override
+            public Result<Boolean> tryFreeze(Long userId, BigDecimal amount) {
+                log.error("TCC 冻结余额服务降级：userId={}, amount={}", userId, amount);
+
+                Result<Boolean> result = new Result<>();
+                result.setCode(503);
+                result.setMessage("TCC 冻结余额服务暂时不可用，事务将回滚");
+                result.setData(false);
+                return result;
+            }
+
+            @Override
+            public Result<Boolean> confirmFreeze(Long orderId) {
+                log.error("TCC 确认冻结余额服务降级：orderId={}", orderId);
+
+                Result<Boolean> result = new Result<>();
+                result.setCode(503);
+                result.setMessage("TCC 确认冻结余额服务暂时不可用，事务将回滚");
+                result.setData(false);
+                return result;
+            }
+
+            @Override
+            public Result<Boolean> cancelFreeze(Long orderId) {
+                log.error("TCC 取消冻结余额服务降级：orderId={}", orderId);
+
+                Result<Boolean> result = new Result<>();
+                result.setCode(503);
+                result.setMessage("TCC 取消冻结余额服务暂时不可用，事务将回滚");
+                result.setData(false);
+                return result;
+            }
         };
     }
 }

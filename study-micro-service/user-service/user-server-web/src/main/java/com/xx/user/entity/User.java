@@ -58,6 +58,11 @@ public class User implements Serializable {
     private java.math.BigDecimal balance;
 
     /**
+     * 冻结余额（用于 TCC 模式）
+     */
+    private java.math.BigDecimal frozenBalance;
+
+    /**
      * 状态：0-禁用，1-正常
      */
     private Integer status;

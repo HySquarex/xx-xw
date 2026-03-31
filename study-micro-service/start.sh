@@ -122,15 +122,15 @@ start_user_service() {
     echo ""
     echo -e "${YELLOW}启动 User Service...${NC}"
     
-    cd ${PROJECT_ROOT}/user-service
-    
+    cd ${PROJECT_ROOT}/user-service/user-server-web
+
     # 等待 Nacos 启动
     sleep 5
     
     if check_maven; then
         nohup mvn spring-boot:run > ${LOG_DIR}/user-service.log 2>&1 &
     else
-        nohup java -jar target/user-service-1.0-SNAPSHOT.jar > ${LOG_DIR}/user-service.log 2>&1 &
+        nohup java -jar target/user-server-web-1.0-SNAPSHOT.jar > ${LOG_DIR}/user-service.log 2>&1 &
     fi
     
     USER_PID=$!
@@ -143,15 +143,15 @@ start_order_service() {
     echo ""
     echo -e "${YELLOW}启动 Order Service...${NC}"
     
-    cd ${PROJECT_ROOT}/order-service
-    
+    cd ${PROJECT_ROOT}/order-service/order-service-web
+
     # 等待 Nacos 启动
     sleep 5
     
     if check_maven; then
         nohup mvn spring-boot:run > ${LOG_DIR}/order-service.log 2>&1 &
     else
-        nohup java -jar target/order-service-1.0-SNAPSHOT.jar > ${LOG_DIR}/order-service.log 2>&1 &
+        nohup java -jar target/order-service-web-1.0-SNAPSHOT.jar > ${LOG_DIR}/order-service.log 2>&1 &
     fi
     
     ORDER_PID=$!

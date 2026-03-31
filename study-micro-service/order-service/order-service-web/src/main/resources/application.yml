@@ -80,7 +80,7 @@ seata:
       default_tx_group: my-seata
     # 兜底的goruplist，如果从注册中心获取失败，或者使用file的时候，将通过事务组找到对应的集群名称，然后根据集群名称在grouplist中找集群信息
     grouplist:
-      default: localhost:8092
+      default: localhost:8091
   registry:
     # 注册中心类型:file
     #type: file
@@ -91,7 +91,11 @@ seata:
       group: SEATA_GROUP
   config:
     type: file
-  enabled: true
+  client:
+     rm:
+       report-success-enable: true
+       # TCC 模式不需要数据源代理
+       data-source-proxy-mode: none
 
 # 管理端点配置
 management:
