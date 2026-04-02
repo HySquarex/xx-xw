@@ -1,5 +1,7 @@
 package com.xx.order.controller;
 
+import com.alibaba.csp.sentinel.annotation.SentinelResource;
+import com.alibaba.csp.sentinel.slots.block.BlockException;
 import com.xx.micro.common.result.Result;
 import com.xx.order.dto.CreateOrderRequest;
 import com.xx.order.dto.OrderResponse;
@@ -54,10 +56,16 @@ public class OrderController {
      * @return 订单信息
      */
     @GetMapping("/{id}")
+    @SentinelResource(value = "getOrderById", blockHandler = "blockHandlerForGetOrderById")
     public Result<OrderResponse> getOrderById(@PathVariable Long id) {
         log.debug("查询订单：{}", id);
         OrderResponse response = orderService.getOrderById(id);
         return Result.success(response);
+    }
+
+    public Result<OrderResponse> blockHandlerForGetOrderById(Long id, BlockException e) {
+        log.error("查询订单 {} 时发生异常：{}", id, e.getLocalizedMessage());
+        return Result.error("当前查询人数过多，请稍后再试");
     }
 
     /**

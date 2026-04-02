@@ -22,7 +22,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  * @MapperScan: 扫描 MyBatis Mapper 接口
  * @EnableAutoDataSourceProxy: 启用 Seata 数据源代理，支持分布式事务
  */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {"com.xx.order","com.xx.micro.common"})
 @EnableDiscoveryClient
 @EnableFeignClients
 @MapperScan("com.xx.order.mapper")

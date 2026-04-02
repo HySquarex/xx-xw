@@ -35,6 +35,9 @@
         <!--匹配mp 3.5.15-->
         <mybatis.version>3.5.19</mybatis.version>
         <mybatisplus.version>3.5.15</mybatisplus.version>
+        <spring-boot.version>3.5.9</spring-boot.version>
+        <spring-cloud.version>2025.0.1</spring-cloud.version>
+        <spring-cloud.alibaba.version>2025.0.0.0</spring-cloud.alibaba.version>
     </properties>
 
     <repositories>

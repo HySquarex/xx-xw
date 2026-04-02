@@ -23,7 +23,7 @@ spring:
     sentinel:
       # Sentinel 控制台地址
       transport:
-        dashboard: localhost:8080
+        dashboard: localhost:8888
       # 懒加载，启动时不立即连接 Sentinel
       eager: true
   # 数据库配置

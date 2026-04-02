@@ -21,7 +21,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  * @EnableFeignClients: 启用 OpenFeign 客户端，用于服务间调用
  * @MapperScan: 扫描 MyBatis Mapper 接口
  */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {"com.xx.user","com.xx.micro.common"})
 @EnableDiscoveryClient
 @EnableFeignClients
 @MapperScan("com.xx.user.mapper")

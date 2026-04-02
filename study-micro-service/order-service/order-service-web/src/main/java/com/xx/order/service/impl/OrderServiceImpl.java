@@ -104,13 +104,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
         // 查询用户信息
         String username = "未知用户";
-        try {
-            UserResponse user = userClient.getUserById(order.getUserId()).getData();
-            if (user != null && user.getUsername() != null) {
-                username = user.getUsername();
-            }
-        } catch (Exception e) {
-            log.warn("查询用户信息失败：{}", e.getMessage());
+
+        UserResponse user = userClient.getUserById(order.getUserId()).getData();
+        if (user != null && user.getUsername() != null) {
+            username = user.getUsername();
         }
 
         return convertToResponse(order, username);

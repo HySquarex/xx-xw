@@ -1,6 +1,7 @@
 package com.xx.order.client;
 
 import com.xx.micro.common.result.Result;
+import com.xx.order.config.FeignConfig;
 import com.xx.user.api.response.UserResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * - name: 指定远程服务名称
  * - fallbackFactory: 指定降级工厂类（服务不可用时执行）
  */
-@FeignClient(name = "user-service", fallbackFactory = UserClientFallbackFactory.class)
+@FeignClient(name = "user-service", fallbackFactory = UserClientFallbackFactory.class, configuration = FeignConfig.class)
 public interface UserClient {
 
     /**

@@ -1,13 +1,16 @@
 server:
   port: 8082  # 订单服务端口
 
+feign:
+  sentinel:
+    enabled: true
+
 spring:
   application:
     name: order-service
   profiles:
     active: dev
   cloud:
-
     nacos:
       discovery:
         # Nacos 服务器地址
@@ -31,9 +34,10 @@ spring:
             refresh: true
 
     sentinel:
+
       # Sentinel 控制台地址
       transport:
-        dashboard: localhost:8080
+        dashboard: localhost:8888
       # 懒加载，启动时不立即连接 Sentinel
       eager: true
   # 数据库配置

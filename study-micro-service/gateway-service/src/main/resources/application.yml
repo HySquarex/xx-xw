@@ -5,6 +5,16 @@ spring:
   application:
     name: gateway-service
   cloud:
+    sentinel:
+      transport:
+        dashboard: localhost:8888
+      eager: true
+      # 默认的流控规则配置，针对所有路由生效
+      scg:
+        fallback:
+          mode: response
+          response-status: 503
+          response-body: '{"code":503,"message":"请求太频繁了，请稍后再试"}'
     # Gateway 网关配置
     # 老版本使用gateway即可，新版使用下面
     gateway.server.webflux:

@@ -1,5 +1,6 @@
 package com.xx.user.controller;
 
+import com.alibaba.csp.sentinel.annotation.SentinelResource;
 import com.xx.micro.common.result.Result;
 import com.xx.user.api.response.UserResponse;
 import com.xx.user.dto.UserRegisterRequest;
@@ -8,6 +9,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Random;
+import java.util.RandomAccess;
 
 /**
  * 用户控制器
@@ -49,10 +53,29 @@ public class UserController {
      * @return 用户信息
      */
     @GetMapping("/{id}")
-    public Result<UserResponse> getUserById(@PathVariable Long id) {
+    @SentinelResource(value = "getUserById")
+    public Result<UserResponse> getUserById(@PathVariable Long id) throws InterruptedException {
         log.debug("查询用户：{}", id);
         UserResponse response = userService.getUserById(id);
+        //Thread.sleep(100); // 模拟随机延迟，增加不确定性
+        int a = 1/0;
         return Result.success(response);
+    }
+
+    public Result<UserResponse> getUserByIdFallback(Long id, Throwable ex) {
+        log.error("查询用户失败，进入降级逻辑：id={}, error={}", id, ex.getMessage());
+        UserResponse fallbackResponse = new UserResponse();
+        fallbackResponse.setId(id);
+        fallbackResponse.setUsername("熔断用户");
+        return Result.success("服务降级返回", fallbackResponse);
+    }
+
+    public Result<UserResponse> getUserByIdBlockHandler(Long id, Throwable ex) {
+        log.error("查询用户失败，进入限流逻辑：id={}, error={}", id, ex.getMessage());
+        UserResponse fallbackResponse = new UserResponse();
+        fallbackResponse.setId(id);
+        fallbackResponse.setUsername("限流用户");
+        return Result.success("服务限流返回", fallbackResponse);
     }
 
     /**
