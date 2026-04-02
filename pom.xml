@@ -24,6 +24,7 @@
         <module>springboot-starter</module>
         <module>study-shardingsphere</module>
         <module>study-micro-service</module>
+        <module>study-oom-analyse</module>
     </modules>
 
     <properties>
