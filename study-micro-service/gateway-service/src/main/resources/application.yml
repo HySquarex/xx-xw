@@ -1,6 +1,20 @@
 server:
   port: 9000  # 网关服务端口
 
+# 自定义的网关日志配置，通过GatewayLogFilter和GatewayLogDetailFilter来输出日志
+gateway:
+  log:
+    # 是否启用基础日志（原始请求、路由地址、响应状态码等）
+    enabled: true
+    # 是否启用详细日志（包含请求体和响应体），启用会有性能影响
+    detail-enabled: true
+    # 日志中记录的最大请求/响应体长度
+    max-body-length: 500
+    # 是否记录请求头
+    log-headers: false
+    # 是否记录查询参数
+    log-query-params: true
+
 spring:
   application:
     name: gateway-service
@@ -74,8 +88,9 @@ management:
 logging:
   level:
     root: INFO
-    org.springframework.cloud.gateway: DEBUG
-    org.springframework.web.reactive: DEBUG
+    #org.springframework.cloud.gateway: DEBUG
+    # 网关日志过滤器
+    com.xx.gateway.filter: INFO
   pattern:
     #console: "%clr(%d{yyyy-MM-dd HH:mm:ss}){red}-[%thread] %-5level %logger{50} - %msg%n"
     console: "%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(%5p) %clr(${PID:- }){magenta} %clr(---){faint} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %m%n%wEx"
