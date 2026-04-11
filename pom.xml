@@ -25,6 +25,7 @@
         <module>study-shardingsphere</module>
         <module>study-micro-service</module>
         <module>study-oom-analyse</module>
+        <module>study-rpc</module>
     </modules>
 
     <properties>
