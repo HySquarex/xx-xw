@@ -42,6 +42,7 @@
         <spring-cloud.version>2025.0.1</spring-cloud.version>
         <spring-cloud.alibaba.version>2025.0.0.0</spring-cloud.alibaba.version>
         <kafka.version>3.9.2</kafka.version>
+        <spring.kafka.version>3.3.14</spring.kafka.version>
         <rocketmq.version>4.9.3</rocketmq.version>
     </properties>
 
@@ -74,6 +75,16 @@
                 <groupId>org.apache.kafka</groupId>
                 <artifactId>kafka-clients</artifactId>
                 <version>${kafka.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.kafka</groupId>
+                <artifactId>spring-kafka</artifactId>
+                <version>${spring.kafka.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.kafka</groupId>
+                <artifactId>spring-kafka-test</artifactId>
+                <version>${spring.kafka.version}</version>
             </dependency>
 
 

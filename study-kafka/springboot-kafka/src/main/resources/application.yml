@@ -1,0 +1,57 @@
+server:
+  port: 8080
+
+spring:
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer: # 生产者
+      retries: 3 # 设置大于0的值，则客户端会将发送失败的记录重新发送
+
+      batch-size: 16384
+      buffer-memory: 33554432
+      acks: 1
+      # 指定消息key和消息体的编解码方式
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        retry.backoff.ms: 100 #重试时间间隔，默认100
+        linger.ms: 0 #默认为0，表示批量发送消息之前等待更多消息加入batch的时间
+        max.request.size: 1048576 #默认1MB，表示发送消息最大值
+        connections.max.idle.ms: 540000 #默认9分钟，表示多久后关闭限制的连接
+        receive.buffer.bytes: 32768 #默认32KB，表示socket接收消息缓冲区的大小，为-1时使用操作系统默认值
+        send.buffer.bytes: 131072 #默认128KB，表示socket发送消息缓冲区大小，为-1时使用操作系统默认值
+    #        request.timeout.ms: 10000 #默认30000ms，表示等待请求响应的最长时间
+    #        max.block.ms: 1000
+
+    consumer:
+      auto-commit-interval: 5000 #自动提交消费位移时间隔时间
+      max-poll-records: 500 #批量消费每次最多消费多少条消息
+      client-id: kafka.consumer.client.id #消费者客户端ID
+      group-id: default-group
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      fetch-max-wait: 400 #最大等待时间
+      fetch-min-size: 1 #最小消费字节数
+      heartbeat-interval: 3000 #分组管理时心跳到消费者协调器之间的预计时间
+      isolation-level: read_committed
+    listener:
+      # RECORD
+      # 当每一条记录被消费者监听器（ListenerConsumer）处理之后提交
+      # BATCH
+      # 当每一批poll()的数据被消费者监听器（ListenerConsumer）处理之后提交
+      # TIME
+      # 当每一批poll()的数据被消费者监听器（ListenerConsumer）处理之后，距离上次提交时间大于TIME时提交
+      # COUNT
+      # COUNT_TIME
+      # 当每一批poll()的数据被消费者监听器（ListenerConsumer）处理之后，被处理record数量大于等于COUNT时提交
+      # TIME |　COUNT　有一个条件满足时提交
+      # MANUAL
+      # 当每一批poll()的数据被消费者监听器（ListenerConsumer）处理之后, 手动调用Acknowledgment.acknowledge()后提交
+      # MANUAL_IMMEDIATE
+      # 手动调用Acknowledgment.acknowledge()后立即提交，一般使用这种
+      # MANUAL和MANUAL_IMMEDIATE的区别在于，前者会等到当前批次的所有记录都被处理完后才提交，而后者会在调用acknowledge()方法后立即提交，无论当前批次的记录是否都被处理完。
+      ack-mode: manual_immediate
+      # 默认 single 单个获取消费（可以通过在@KafkaListener注解的属性中设置batch=true改变全局的默认行为），batch 批量获取并消费
+      type: single
