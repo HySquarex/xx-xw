@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+       <groupId>com.study</groupId>
+        <artifactId>study-rocketmq</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+    </parent>
+    <artifactId>rocketmq-base-grpc-client</artifactId>
+    <name>rrocketmq-base-grpc-client</name>
+    <description>rocketmq-base-grpc-client</description>
+
+
+
+    <dependencies>
+        <!-- Source: https://mvnrepository.com/artifact/org.apache.rocketmq/rocketmq-client -->
+        <!--remoting协议的客户端 引用官方：Java语言：仓库坐标如果是 rocketmq-client 则是Remoting协议，坐标如果是rocketmq-client-java 则是gRPC协议。-->
+        <dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-client</artifactId>
+            <version>5.3.3</version>
+            <scope>compile</scope>
+        </dependency>
+        <!--grpc协议的客户端 引用官方：Java语言：仓库坐标如果是 rocketmq-client 则是Remoting协议，坐标如果是rocketmq-client-java 则是gRPC协议。-->
+        <!--<dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-client-java</artifactId>
+            <version>5.2.0</version>
+        </dependency>-->
+    </dependencies>
+
+</project>

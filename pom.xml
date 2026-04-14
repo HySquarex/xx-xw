@@ -38,12 +38,16 @@
         <!--匹配mp 3.5.15-->
         <mybatis.version>3.5.19</mybatis.version>
         <mybatisplus.version>3.5.15</mybatisplus.version>
+
         <spring-boot.version>3.5.9</spring-boot.version>
         <spring-cloud.version>2025.0.1</spring-cloud.version>
         <spring-cloud.alibaba.version>2025.0.0.0</spring-cloud.alibaba.version>
+
         <kafka.version>3.9.2</kafka.version>
         <spring.kafka.version>3.3.14</spring.kafka.version>
-        <rocketmq.version>4.9.3</rocketmq.version>
+
+        <rocketmq-remote.version>5.3.3</rocketmq-remote.version>
+        <rocketmq-grpc.version>5.2.0</rocketmq-grpc.version>
     </properties>
 
     <repositories>
@@ -70,6 +74,23 @@
 
     <dependencyManagement>
         <dependencies>
+
+            <!--        rocketmq 客户端依赖-->
+            <!-- Source: https://mvnrepository.com/artifact/org.apache.rocketmq/rocketmq-client -->
+            <!--remoting协议的客户端 引用官方：Java语言：仓库坐标如果是 rocketmq-client 则是Remoting协议，坐标如果是rocketmq-client-java 则是gRPC协议。-->
+            <dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-client</artifactId>
+                <version>${rocketmq-remote.version}</version>
+                <scope>compile</scope>
+            </dependency>
+            <!--grpc协议的客户端 引用官方：Java语言：仓库坐标如果是 rocketmq-client 则是Remoting协议，坐标如果是rocketmq-client-java 则是gRPC协议。-->
+            <!--<dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-client-java</artifactId>
+                  <version>${rocketmq-grpc.version}</version>
+            </dependency>-->
+
             <!--kafka依赖-->
             <dependency>
                 <groupId>org.apache.kafka</groupId>

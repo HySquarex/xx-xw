@@ -14,7 +14,8 @@
     <description>study-rocketmq</description>
     <packaging>pom</packaging>
    <modules>
-       <module>rocketmq-base</module>
+       <module>rocketmq-base-remote-client</module>
+       <module>rocketmq-base-grpc-client</module>
    </modules>
     <properties>
         <java.version>21</java.version>

@@ -7,18 +7,27 @@
         <artifactId>study-rocketmq</artifactId>
         <version>0.0.1-SNAPSHOT</version>
     </parent>
-    <artifactId>rocketmq-base</artifactId>
+    <artifactId>rocketmq-base-remote-client</artifactId>
     <name>rocketmq-producer</name>
     <description>rocketmq-producer</description>
 
 
 
     <dependencies>
+        <!-- Source: https://mvnrepository.com/artifact/org.apache.rocketmq/rocketmq-client -->
+        <!--remoting协议的客户端-->
         <dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-client</artifactId>
+            <version>5.3.3</version>
+            <scope>compile</scope>
+        </dependency>
+        <!--grpc协议的客户端 引用官方：Java语言：仓库坐标如果是 rocketmq-client 则是Remoting协议，坐标如果是rocketmq-client-java 则是gRPC协议。-->
+        <!--<dependency>
             <groupId>org.apache.rocketmq</groupId>
             <artifactId>rocketmq-client-java</artifactId>
             <version>5.2.0</version>
-        </dependency>
+        </dependency>-->
     </dependencies>
 
 </project>
