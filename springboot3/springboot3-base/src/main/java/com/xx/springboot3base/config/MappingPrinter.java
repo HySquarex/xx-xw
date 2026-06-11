@@ -1,0 +1,25 @@
+package com.xx.springboot3base.config;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+@Component
+  @RequiredArgsConstructor                                                                                                                                                                                                                                                                                                
+  public class MappingPrinter implements ApplicationRunner {                                                                                                                                                                                                                                                              
+                                                                                                                                                                                                                                                                                                                          
+      private final RequestMappingHandlerMapping requestMappingHandlerMapping;                                                                                                                                                                                                                                            
+                                                                                                                                                                                                                                                                                                                          
+      @Override                                                                                                                                                                                                                                                                                                           
+      public void run(ApplicationArguments args) {                                                                                                                                                                                                                                                                      
+          requestMappingHandlerMapping.getHandlerMethods()                                                                                                                                                                                                                                                                
+              .forEach((mappingInfo, handlerMethod) -> {                                                                                                                                                                                                                                                                
+                  System.out.println(mappingInfo + " -> "                                                                                                                                                                                                                                                                 
+                      + handlerMethod.getBeanType().getName()                                                                                                                                                                                                                                                             
+                      + "#"                                                                                                                                                                                                                                                                                               
+                      + handlerMethod.getMethod().getName());                                                                                                                                                                                                                                                             
+              });                                                                                                                                                                                                                                                                                                         
+      }                                                                                                                                                                                                                                                                                                                   
+  }              
