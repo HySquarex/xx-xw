@@ -6,6 +6,8 @@ import com.study.mybatisplus.intercepter.OrderTestInterceptor;
 import com.study.mybatisplus.intercepter.SqlTimeInterceptor;
 import com.study.mybatisplus.intercepter.sql.SqlPrintInterceptor;
 import com.study.mybatisplus.intercepter.sql.SqlPrintInterceptorStatementHandlerParameterize;
+import com.study.mybatisplus.intercepter.sql.SqlPrintInterceptorV2;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,6 +18,25 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class MybatisPlusConfig {
 
+
+    @Value("${mybatis.interceptor.sqllog.enabled:true}")
+    private boolean enabled;
+
+    @Value("${mybatis.interceptor.sqllog.print-sql:true}")
+    private boolean printSql;
+
+    @Value("${mybatis.interceptor.sqllog.slow-threshold:3000}")
+    private long slowThreshold;
+
+    @Value("${mybatis.interceptor.sqllog.print-result:true}")
+    private boolean printResult;
+
+    @Value("${mybatis.interceptor.sqllog.print-result-data:false}")
+    private boolean printResultData;
+
+    @Value("${mybatis.interceptor.sqllog.max-result-data-size:50}")
+    private int maxResultDataSize;
+
     /**
      * 拦截器完全可以通过 @Bean 的方式直接注册到 MyBatis-Plus（或 MyBatis）中，
      * MybatisAutoConfiguration/MybatisPlusAutoConfiguration
@@ -25,6 +46,22 @@ public class MybatisPlusConfig {
     @Bean
     public SqlPrintInterceptor sqlPrintInterceptor(){
         return new SqlPrintInterceptor();
+    }
+
+    /**
+     * 生产环境建议使用这个，可以配合@RefreshScope实现动态配置
+     * @return
+     */
+    @Bean
+    public SqlPrintInterceptorV2 sqlPrintInterceptorV2() {
+        SqlPrintInterceptorV2 interceptor = new SqlPrintInterceptorV2();
+        interceptor.setEnabled(enabled);
+        interceptor.setPrintSql(printSql);
+        interceptor.setSlowThreshold(slowThreshold);
+        interceptor.setPrintResult(printResult);
+        interceptor.setPrintResultData(printResultData);
+        interceptor.setMaxResultDataSize(maxResultDataSize);
+        return interceptor;
     }
 
     /**
