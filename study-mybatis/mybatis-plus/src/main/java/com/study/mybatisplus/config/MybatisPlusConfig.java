@@ -50,6 +50,15 @@ public class MybatisPlusConfig {
 
     /**
      * 生产环境建议使用这个，可以配合@RefreshScope实现动态配置
+     * # MyBatis SQL 拦截器配置（支持 Nacos 动态刷新，修改后无需重启）
+     * mybatis:
+     *   interceptor:
+     *     enabled: true              # 总开关
+     *     print-sql: true            # 是否打印完整 SQL（带实际参数值）
+     *     slow-threshold: 3000       # 慢 SQL 阈值（毫秒）
+     *     print-result: true         # 是否打印结果集摘要（条数 / 影响行数）
+     *     print-result-data: false   # 是否打印查询结果数据（调试时开启，生产关闭）
+     *     max-result-data-size: 50   # print-result-data 开启时最多打印多少条
      * @return
      */
     @Bean
