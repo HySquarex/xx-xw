@@ -1,5 +1,6 @@
 package com.xx.springboot3base.controller;
 
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -7,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 测试 Controller
  * 用于演示路径前缀配置效果
  */
+@RefreshScope
 @RestController
 public class TestController {
 

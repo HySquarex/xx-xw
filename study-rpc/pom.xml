@@ -13,6 +13,8 @@
     <modules>
         <module>custom-rpc</module>
         <module>custom-rpc-client</module>
+        <module>custom-rpc-api</module>
+        <module>custom-rpc-server</module>
     </modules>
 
     <artifactId>study-rpc</artifactId>

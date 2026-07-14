@@ -27,6 +27,7 @@
         <module>study-oom-analyse</module>
         <module>study-rpc</module>
         <module>study-kafka</module>
+        <module>springboot3</module>
     </modules>
 
     <properties>
