@@ -1,16 +1,26 @@
 package com.xx.springboot3base.controller;
 
+import com.xx.springboot3base.service.RefreshableService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 测试 Controller
  * 用于演示路径前缀配置效果
  */
-@RefreshScope
 @RestController
 public class TestController {
+
+    @Autowired
+    private RefreshableService refreshableService;
+
+    @GetMapping("/refresh")
+    public String getRefreshableMessage() {
+        return refreshableService.getMessage();
+    }
 
     /**
      * 测试接口 - hello
@@ -22,6 +32,7 @@ public class TestController {
     public String hello() {
         return "Hello from Spring Boot 3!";
     }
+    
 
     /**
      * 测试接口 - test
