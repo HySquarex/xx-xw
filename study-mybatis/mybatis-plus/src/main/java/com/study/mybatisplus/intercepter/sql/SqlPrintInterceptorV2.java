@@ -98,7 +98,7 @@ public class SqlPrintInterceptorV2 implements Interceptor {
     /** sqlSource 缓存，key 为 MappedStatement.id，避免每次反射 + split */
     private final ConcurrentHashMap<String, String> sqlSourceCache = new ConcurrentHashMap<>(64);
 
-    public SqlPrintInterceptor() {
+    public SqlPrintInterceptorV2() {
         try {
             Class<?> dsCtxClass = Class.forName(
                     "com.baomidou.dynamic.datasource.toolkit.DynamicDataSourceContextHolder");
