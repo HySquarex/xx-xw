@@ -28,6 +28,7 @@
         <module>study-rpc</module>
         <module>study-kafka</module>
         <module>springboot3</module>
+        <module>study-i18n</module>
     </modules>
 
     <properties>

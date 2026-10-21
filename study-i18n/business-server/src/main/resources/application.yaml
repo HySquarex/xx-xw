@@ -1,0 +1,9 @@
+server:
+  address: 127.0.0.1
+  port: ${BUSINESS_PORT:18082}
+spring:
+  application:
+    name: business-server
+study:
+  i18n:
+    language-header: X-Language

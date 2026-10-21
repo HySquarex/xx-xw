@@ -1,0 +1,23 @@
+{
+  "stage": 1,
+  "passed": 17,
+  "checks": [
+    "默认简体中文",
+    "语言和静态文案 zh_CN",
+    "语言和静态文案 en_US",
+    "语言和静态文案 zh_TW",
+    "Accept-Language 回退",
+    "自定义头优先",
+    "未知自定义语言回退",
+    "未知语言回到中文",
+    "已移除语言回到中文",
+    "后续无语言头请求使用中文",
+    "业务异常占位参数 en",
+    "Bean Validation en",
+    "业务异常占位参数 zh-CN",
+    "Bean Validation zh-CN",
+    "业务异常占位参数 zh_TW",
+    "Bean Validation zh_TW",
+    "有效表单原样返回"
+  ]
+}
