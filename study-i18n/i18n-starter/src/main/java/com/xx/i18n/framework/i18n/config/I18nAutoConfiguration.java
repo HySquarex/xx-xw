@@ -94,8 +94,10 @@ public class I18nAutoConfiguration {
         return registration;
     }
 
+
+
     /**
-     * 注册统一 HTTP 请求与响应日志过滤器。
+     * 注册统一 HTTP 请求与响应日志过滤器。这个过滤器和i18n关系不大啦
      *
      * @return 处理得到的request response log filter结果
      */
