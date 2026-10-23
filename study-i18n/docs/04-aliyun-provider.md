@@ -1,5 +1,7 @@
 # 第三阶段第二步：真实阿里云翻译
 
+以下记录 3.2 实现。4.1 已增加独立 Feign 演示入口，自动响应翻译引擎尚未替换。 见 [Feign 通路](05-feign.md)。
+
 本步只为独立 translation-server 接入真实供应商。保留三个语言码，仍使用内存；业务服务的 DemoTranslationEngine 暂未替换，下一步通过 Feign 接通。
 
 ## 从哪里读

@@ -13,6 +13,7 @@
         <module>i18n-common</module>
         <module>i18n-starter</module>
         <module>i18n-response-starter</module>
+        <module>translation-api</module>
         <module>business-server</module>
         <module>translation-server</module>
     </modules>

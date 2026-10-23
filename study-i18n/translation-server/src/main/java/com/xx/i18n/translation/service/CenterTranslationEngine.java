@@ -1,8 +1,8 @@
 package com.xx.i18n.translation.service;
 
 import cn.hutool.crypto.digest.DigestUtil;
-import com.xx.i18n.translation.dto.TranslationQueryRequest;
-import com.xx.i18n.translation.dto.TranslationQueryResponse;
+import com.xx.i18n.translation.api.dto.TranslationQueryRequest;
+import com.xx.i18n.translation.api.dto.TranslationQueryResponse;
 import com.xx.i18n.translation.spi.TranslationProvider;
 import com.xx.i18n.translation.store.InMemoryTranslationStore;
 import java.util.LinkedHashMap;

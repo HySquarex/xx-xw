@@ -1,4 +1,4 @@
-package com.xx.i18n.translation.dto;
+package com.xx.i18n.translation.api.dto;
 
 import java.util.Map;
 

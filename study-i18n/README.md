@@ -1,6 +1,6 @@
-# 国际化示例：已完成第一、二阶段和第三阶段第二步
+# 国际化示例：已完成到第四阶段第一步
 
-第一阶段提供语言上下文与静态文案；第二阶段增加响应字段翻译；第三阶段提供独立的内存翻译中心，并接入真实阿里云通用翻译。当前停在 3.2，Feign、持久化、独立缓存和网关逐阶段确认后再实现。
+第一阶段提供语言上下文与静态文案；第二阶段增加响应字段翻译；第三阶段提供独立的内存翻译中心，并接入真实阿里云通用翻译。第四阶段第一步接通 Feign 演示入口。当前停在 4.1，自动响应翻译的远程引擎、持久化、独立缓存和网关分步实现。
 
 沿用 study_group 的 Java 21、Spring Boot 3.5.9；包名前缀为 `com.xx.i18n`，配置前缀为 `study`。
 
@@ -12,6 +12,7 @@
 | `i18n-starter` | 语言解析、上下文、静态资源、参数校验、异常处理和 HTTP 日志 |
 | `i18n-response-starter` | 响应注解、字段收集、去重、翻译引擎接口及回填 |
 | `business-server` | 静态国际化接口、商品响应示例、本地演示词典 |
+| `translation-api` | 两端共享的批量 DTO、校验资源和 Feign 客户端声明 |
 | `translation-server` | 人工译文维护、批量查询、阿里云真实翻译，进程内存存储 |
 
 语言优先级：`X-Language` → `Accept-Language` → 简体中文。只支持 `en_US`、`zh_CN`、`zh_TW`，兼容连字符写法；多值头沿用原项目取第一项的规则。
@@ -55,11 +56,11 @@ curl -H 'X-Language: en_US' http://127.0.0.1:18082/demo/products/plain
 curl -H 'X-Language: en_US' http://127.0.0.1:18082/demo/products/unknown
 ```
 
-英文响应中 `name` 是 `Wellness Tea`，但未标注的 `code` 仍为 `健康茶`。ID、价格和图片 URL 保持原值。业务服务当前仍使用固定演示词典；独立翻译中心已支持调用阿里云，接入业务服务要等 Feign 阶段。
+英文响应中 `name` 是 `Wellness Tea`，但未标注的 `code` 仍为 `健康茶`。ID、价格和图片 URL 保持原值。业务服务当前仍使用固定演示词典；独立远程演示入口已通过 Feign 调用中心，自动响应翻译的远程引擎留到 4.2。
 
 `@I18nResponse` 默认使用 `ANNOTATED_FIELDS` 模式；返回 `CommonResult<String>` 或裸 `String` 时，显式设置 `mode = I18nResponse.Mode.DATA_TEXT`，翻译字符串 `data` 或整个返回文本。外层 `msg` 等字段不参与翻译，非字符串 `data` 保持原样。
 
-按顺序阅读 [第一阶段说明](docs/01-language.md)、[第二阶段说明](docs/02-response.md)、[第三阶段第一步](docs/03-translation-center.md)、[阿里云接入（3.2）](docs/04-aliyun-provider.md)。
+按顺序阅读 [第一阶段说明](docs/01-language.md)、[第二阶段说明](docs/02-response.md)、[第三阶段第一步](docs/03-translation-center.md)、[阿里云接入（3.2）](docs/04-aliyun-provider.md)、[Feign 通路（4.1）](docs/05-feign.md)。
 
 ## 独立运行翻译中心（3.1）
 
@@ -83,7 +84,7 @@ curl http://127.0.0.1:18083/translations/query \
 
 正文 source/target 严格使用 `zh_CN`、`en_US`、`zh_TW`。请求头语言只控制校验错误文案，不决定查询目标语言。启动时没有预置译文，重启后内存内容丢失。
 
-业务服务当前仍使用 DemoTranslationEngine，尚未远程连接中心。修改中心译文不会改变 `/demo/products` 的结果；两者在 Feign 阶段接通。
+业务服务的 `/demo/products` 等自动响应翻译接口仍使用 DemoTranslationEngine。新增 `/demo/translation/remote` 已经远程连接中心；本步修改中心译文只影响这个新入口。
 
 ## 启用真实阿里云翻译（3.2）
 
@@ -104,11 +105,25 @@ curl http://127.0.0.1:18083/translations/translate \
 
 `/translate` 先查内存，只对缺失文本调用真实 API，并写回成功译文；`/query` 仍只查询。关闭供应商或调用失败时，仅返回可用译文，缺失项省略。默认 `ALIYUN_TRANSLATION_ENABLED=false`，配置和实现详见 [3.2 说明](docs/04-aliyun-provider.md)。
 
+## 通过业务服务调用中心（4.1）
+
+先按上文启动中心，再在另一个终端运行 `bash scripts/run.sh` 启动业务服务。业务端默认直连 `http://127.0.0.1:18083`，可通过 `TRANSLATION_SERVER_URL` 修改。
+
+```bash
+curl http://127.0.0.1:18082/demo/translation/remote \
+  -H 'Content-Type: application/json' \
+  -H 'X-Language: zh_TW' \
+  -d '{"texts":["欢迎使用翻译服务"],"source":"zh_CN","target":"en_US","scene":"business.product"}'
+```
+
+此处英文由正文 `target=en_US` 决定；请求头会被转换为 `Accept-Language: zh-TW` 传给中心，控制语言上下文与错误文案。供应商未启用且没有人工译文时，结果映射为空。中心不可连接或超时等 Feign 异常返回 502；原有商品示例仍可单独运行。
+
 ## 验证
 
 ```bash
 python3 scripts/verify.py
 python3 scripts/verify_translation.py
+python3 scripts/verify_feign.py
 ```
 
 脚本在独立端口启动业务进程，验证静态文案、语言优先级、异常、参数校验及响应字段翻译，共 32 项；完成后停止自己的进程。结果写入 `.run/last-verification.json`，日志位于 `.run/verification-business-server.log`。
@@ -119,10 +134,12 @@ python3 scripts/verify_translation.py
 
 裸字符串增量验收见 [裸 String 验证记录](docs/verification-raw-text.md)。CommonResult 直接文本模式的增量验收见 [DATA_TEXT 验证记录](docs/verification-data-text.md)。第二阶段基础实现结果见 [第二阶段验证记录](docs/verification-stage2.md)；[第一阶段记录](docs/verification.md) 作为历史保留。临时组件测试执行后删除，保留可重复运行的集成自检脚本。
 
+普通 Feign 自检同时启动两个真实服务，显式禁用阿里云并自动清理进程。加载凭据后可使用 `python3 scripts/verify_feign.py --live` 额外验证一条真实翻译；可能产生 API 费用。结果见 [4.1 验证记录](docs/verification-feign.md)。
+
 ## 后续阶段（尚未实现）
 
-1. 第四阶段：Feign API、远程翻译引擎与语言透传，让业务响应使用中心真实译文。
+1. 第四阶段第二步：实现 RemoteTranslationEngine，使自动响应翻译使用中心译文；调用失败时保留原文。
 2. 之后补译文持久化、独立缓存与人工译文管理（按当前约定延后）。
 3. 第五阶段：网关和整体联调。
 
-当前只交付到 3.2，讲解并确认后再继续下一步。
+当前只交付到 4.1，讲解并确认后再继续下一步。

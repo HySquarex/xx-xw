@@ -4,6 +4,14 @@ server:
 spring:
   application:
     name: business-server
+  cloud:
+    openfeign:
+      client:
+        config:
+          translation-center:
+            url: ${TRANSLATION_SERVER_URL:http://127.0.0.1:18083}
+            connectTimeout: 1000
+            readTimeout: 10000
 study:
   i18n:
     language-header: X-Language

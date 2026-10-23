@@ -14,6 +14,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.web.servlet.LocaleResolver;
@@ -119,4 +120,22 @@ public class I18nAutoConfiguration {
         return new GlobalExceptionHandler(source);
     }
 
+    /**
+     * 只有应用引入 Feign 时才加载相关类型，普通 MVC 应用不需要 Feign 依赖。
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "feign.RequestInterceptor")
+    static class FeignConfiguration {
+
+        /**
+         * 注册与原项目一致的语言透传拦截器。
+         *
+         * @return 从当前语言上下文生成请求头的拦截器
+         */
+        @Bean
+        @ConditionalOnMissingBean(com.xx.i18n.framework.i18n.rpc.FeignLocaleInterceptor.class)
+        public com.xx.i18n.framework.i18n.rpc.FeignLocaleInterceptor feignLocaleInterceptor() {
+            return new com.xx.i18n.framework.i18n.rpc.FeignLocaleInterceptor();
+        }
+    }
 }

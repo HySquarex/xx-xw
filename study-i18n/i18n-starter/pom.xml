@@ -30,5 +30,10 @@
             <artifactId>transmittable-thread-local</artifactId>
             <version>2.14.2</version>
         </dependency>
+        <dependency>
+            <groupId>io.github.openfeign</groupId>
+            <artifactId>feign-core</artifactId>
+            <optional>true</optional>
+        </dependency>
     </dependencies>
 </project>

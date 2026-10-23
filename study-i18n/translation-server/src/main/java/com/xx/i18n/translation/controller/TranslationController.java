@@ -1,8 +1,8 @@
 package com.xx.i18n.translation.controller;
 
 import com.xx.i18n.common.CommonResult;
-import com.xx.i18n.translation.dto.TranslationQueryRequest;
-import com.xx.i18n.translation.dto.TranslationQueryResponse;
+import com.xx.i18n.translation.api.dto.TranslationQueryRequest;
+import com.xx.i18n.translation.api.dto.TranslationQueryResponse;
 import com.xx.i18n.translation.dto.TranslationSaveRequest;
 import com.xx.i18n.translation.service.TranslationService;
 import com.xx.i18n.translation.service.CenterTranslationEngine;
