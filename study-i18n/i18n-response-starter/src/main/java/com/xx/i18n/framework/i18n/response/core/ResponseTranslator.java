@@ -48,8 +48,10 @@ public class ResponseTranslator {
      * @throws JsonProcessingException 引擎调用日志无法序列化时抛出
      */
     public JsonNode translate(Object body, Locale target, String scene, Mode mode) throws JsonProcessingException {
-        // 原始响应转成一个json树
-        JsonNode root = mapper.valueToTree(body);
+        // 文本根节点不可原地修改，临时放入 data 容器以复用 TextSlot 回填；返回时取出文本节点。
+        boolean rawText = body instanceof String && mode == Mode.DATA_TEXT;
+        // 如果返回的数据就是一个没有经过commonResult包裹的纯文本，就用这个纯文本构建一个jsonNode并进行后续的处理
+        JsonNode root = rawText ? mapper.createObjectNode().put("data", (String) body) : mapper.valueToTree(body);
         // 根据模式收集待译位置，后续去重、引擎调用与回填共用同一条链路。
         List<TextSlot> slots = collectSlots(body, root, mode);
         // 去重
@@ -60,7 +62,7 @@ public class ResponseTranslator {
             }
         }
         if (unique.isEmpty()) {
-            return root;
+            return rawText ? root.get("data") : root;
         }
         // 构建翻译请求
         TranslationRequest request = new TranslationRequest(List.copyOf(unique.values()),
@@ -80,20 +82,20 @@ public class ResponseTranslator {
         }
         log.info("Response translation target={} scene={} slots={} unique={} translated={}",
                 target, scene, slots.size(), unique.size(), translated);
-        return root;
+        return rawText ? root.get("data") : root;
     }
 
     /**
-     * 按模式收集注解字段，或 CommonResult 中的单个字符串 data。
+     * 按模式收集注解字段、裸字符串或 CommonResult 中的单个字符串 data。
      *
      * @param body 原始响应对象
-     * @param root 响应 JSON 副本
+     * @param root 响应 JSON 副本；裸字符串使用临时 data 容器
      * @param mode 待译文本的选择方式
      * @return 待译位置；直接模式遇到非字符串 data 时返回空列表
      */
     private List<TextSlot> collectSlots(Object body, JsonNode root, Mode mode) {
         if (mode == Mode.DATA_TEXT) {
-            if (body instanceof CommonResult<?> result && result.getData() instanceof String
+            if ((body instanceof String || body instanceof CommonResult<?> result && result.getData() instanceof String)
                     && root.path("data").isTextual()) {
                 return List.of(new TextSlot(root.get("data").textValue(),
                         translated -> ((ObjectNode) root).put("data", translated)));

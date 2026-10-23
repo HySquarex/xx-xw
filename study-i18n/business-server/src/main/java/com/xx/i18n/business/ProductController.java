@@ -61,6 +61,17 @@ public class ProductController {
     }
 
     /**
+     * 演示直接返回字符串时的翻译，响应保持纯文本格式。
+     *
+     * @return 按请求语言翻译的商品说明文本
+     */
+    @GetMapping(value = "/text/raw", produces = "text/plain;charset=UTF-8")
+    @I18nResponse(scene = "business.product", mode = I18nResponse.Mode.DATA_TEXT)
+    public String rawText() {
+        return "帮助保持健康";
+    }
+
+    /**
      * 创建商品；编码刻意与商品名相同，观察未标注字段是否保持原值。
      *
      * @param name 商品名称

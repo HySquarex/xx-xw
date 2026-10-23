@@ -14,6 +14,7 @@ import org.springframework.core.MethodParameter;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.http.converter.json.MappingJacksonValue;
 import org.springframework.http.server.ServerHttpRequest;
@@ -45,7 +46,7 @@ public class I18nResponseBodyAdvice implements ResponseBodyAdvice<Object> {
     }
 
     /**
-     * 仅处理启用注解且使用 Jackson JSON 转换器的响应。
+     * 处理 Jackson JSON 响应，并在直接文本模式下支持字符串转换器。
      *
      * returnType 的名字容易让人以为它就是 Controller 返回的对象，但它实际上是Controller 方法返回值位置的描述信息。
      * 通过 returnType，可以查询：
@@ -61,7 +62,8 @@ public class I18nResponseBodyAdvice implements ResponseBodyAdvice<Object> {
      */
     @Override
     public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
-        return annotation(returnType) != null
+        I18nResponse configuration = annotation(returnType);
+        return configuration != null
                 && !returnType.hasMethodAnnotation(JsonView.class)
                 /**
                  * A.class.isAssignableFrom(B.class) 可以理解为：
@@ -70,7 +72,9 @@ public class I18nResponseBodyAdvice implements ResponseBodyAdvice<Object> {
                  * 因此，这里检查的是：
                  * 当前转换器是不是 MappingJackson2HttpMessageConverter，或者它的子类？
                  */
-                && MappingJackson2HttpMessageConverter.class.isAssignableFrom(converterType);
+                && (MappingJackson2HttpMessageConverter.class.isAssignableFrom(converterType)
+                    || configuration.mode() == I18nResponse.Mode.DATA_TEXT
+                        && StringHttpMessageConverter.class.isAssignableFrom(converterType));
     }
 
     /**
@@ -96,6 +100,10 @@ public class I18nResponseBodyAdvice implements ResponseBodyAdvice<Object> {
         try {
             I18nResponse configuration = annotation(returnType);
             JsonNode translated = translator.translate(body, target, configuration.scene(), configuration.mode());
+            if (body instanceof String) {
+                // 已选中的字符串转换器需要 String；Jackson 转换器也会按原类型写出 JSON 字符串。
+                return translated.textValue();
+            }
             if (body instanceof CommonResult<?>) {
                 return mapper.treeToValue(translated, CommonResult.class);
             }

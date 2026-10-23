@@ -18,7 +18,7 @@ public @interface I18nResponse {
     String scene() default "general";
 
     /**
-     * 选择字段注解翻译，或直接翻译 CommonResult 的字符串 data。
+     * 选择字段注解翻译，或直接翻译裸字符串及 CommonResult 的字符串 data。
      *
      * @return 响应翻译模式
      */
@@ -34,7 +34,7 @@ public @interface I18nResponse {
         ANNOTATED_FIELDS,
 
         /**
-         * 仅翻译 CommonResult 的字符串 data，其他数据类型保持原样。
+         * 翻译裸字符串或 CommonResult 的字符串 data，其他数据类型保持原样。
          */
         DATA_TEXT
     }

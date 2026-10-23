@@ -46,9 +46,9 @@ HTTP 请求和最终响应继续由已有 RequestResponseLogFilter 统一记录�
 
 原项目 V2 的响应 starter 位于 `zfqh-framework/zfqh-spring-boot-starter-i18n-response`。本阶段保留其核心分工：响应声明注解、ResponseBodyAdvice、TextSlot 收集、SHA-256 去重、TranslationEngine SPI、译文回填和失败保留原文。
 
-基础实现使用注解字段路径；新增的 DATA_TEXT 模式只直接处理 CommonResult 的字符串 data。原项目的扫描模式、路径规则、缓存选项、中心客户端等后续能力没有提前搬入；TranslationRequest / TranslationResult 也仅保留当前链路需要的数据。收集器使用 Jackson 属性定义，避免简单按 Java 字段名定位时遗漏重命名字段或处理被忽略字段。
+基础实现使用注解字段路径；新增的 DATA_TEXT 模式直接处理 CommonResult 的字符串 data 或裸 String。原项目的扫描模式、路径规则、缓存选项、中心客户端等后续能力没有提前搬入；TranslationRequest / TranslationResult 也仅保留当前链路需要的数据。收集器使用 Jackson 属性定义，避免简单按 Java 字段名定位时遗漏重命名字段或处理被忽略字段。
 
-## CommonResult<String> 直接翻译
+## CommonResult<String> 与裸 String 直接翻译
 
 对于字符串 data，不需要新建 VO，也不在 CommonResult.data 上添加全局字段注解。接口显式选择直接文本模式：
 
@@ -65,7 +65,7 @@ public CommonResult<String> text() {
 | 模式 | 收集范围 |
 |---|---|
 | ANNOTATED_FIELDS（默认） | 原有 @I18nField 字段，不会翻译普通的字符串 data |
-| DATA_TEXT | 只收集 CommonResult 顶层字符串 data，不递归扫描其他字段 |
+| DATA_TEXT | 翻译裸 String 或 CommonResult 顶层字符串 data，不递归扫描其他字段 |
 
 Advice 把注解中的 scene 和 mode 一起传给 ResponseTranslator。新增 collectSlots 方法选择收集方式：字段模式仍调用 AnnotationPathCollector；DATA_TEXT 为 data 创建一个 TextSlot，写回操作只修改 JSON 副本的 data 属性。之后的去重、引擎调用、缺失译文回退及异常处理完全复用。
 
@@ -73,16 +73,37 @@ Advice 把注解中的 scene 和 mode 一起传给 ResponseTranslator。新增 c
 
 data 为 null、数字、对象或集合时，DATA_TEXT 保持原值且不调用引擎；空白字符串也不会调用引擎。msg、msgKey、msgParams 等外层字段均不翻译。缺失译文保留原文，引擎异常时由 Advice 返回原对象。
 
-该模式支持的是 CommonResult<String>，不支持 Controller 直接返回裸 String；转换器限制仍为 Jackson JSON。两种模式都只处理当前响应的 JSON 副本，不修改原始业务对象。
+DATA_TEXT 同时支持裸 String，例如：
 
-增量验证见 [DATA_TEXT 验证记录](verification-data-text.md)。
+```java
+/**
+ * 返回国际化商品说明纯文本。
+ *
+ * @return 按当前语言翻译的商品说明
+ */
+@GetMapping(value = "/text/raw", produces = "text/plain;charset=UTF-8")
+@I18nResponse(scene = "business.product", mode = I18nResponse.Mode.DATA_TEXT)
+public String rawText() {
+    return "帮助保持健康";
+}
+```
+
+示例 `GET /demo/products/text/raw` 的英文正文直接是 `Helps maintain health`，不增加 CommonResult 信封或 JSON 引号。
+
+Advice.supports 仅在 DATA_TEXT 模式下额外允许 StringHttpMessageConverter。裸字符串的根 TextNode 不能原地修改，所以翻译器在内存中临时将文本放进 data 容器，复用 TextSlot 和批量引擎逻辑；返回时取出文本节点，Advice 再调用 textValue() 返回真正的 String。这个临时容器不会出现在 HTTP 响应中。
+
+最终格式由 Spring MVC 已选中的转换器决定：字符串转换器直接写文本，Jackson JSON 转换器写合法的 JSON 字符串，包括必要的引号与转义。Advice 不自行拼 JSON，也不更换转换器。DATA_TEXT 把裸 String 当作一整段原文，不解析其中看起来像 JSON 的内容。
+
+默认 ANNOTATED_FIELDS 不翻译裸字符串。两种模式均不修改原始业务对象，原有语言跳过、空值、空白文本、缺失译文和异常回退行为保持不变。
+
+增量验证见 [DATA_TEXT 验证记录](verification-data-text.md) 和 [裸 String 验证记录](verification-raw-text.md)。
 
 ## 边界与练习
 
 - 仅支持 en_US、zh_CN、zh_TW，源文本视为简体中文。
 - 固定词典只包含三个演示短语；scene 会传入引擎，当前词典不区分场景。
 - 标注对象字段本身不会自动翻译整个对象；需要在对象内部的文本字段上标注。
-- 只处理 Jackson JSON 对象响应，不处理 String、文件下载或流式响应。
+- 字段模式处理 Jackson JSON 对象响应，DATA_TEXT 额外支持字符串转换器；不处理文件下载或流式响应。
 - 使用方法级 JsonView 或 MappingJacksonValue 包装的响应直接放行，避免转换成普通 JSON 树后丢失视图/过滤规则。自定义序列化器改变层次结构等复杂映射不在本阶段支持范围内。
 - 保留原对象可以隔离失败；每次需要序列化 JSON 副本。本阶段未做大型响应性能测试。
 

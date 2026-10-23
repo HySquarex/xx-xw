@@ -13,16 +13,17 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = []
 
 
-def request(base, path, headers=None, payload=None):
-    """读取 HTTP JSON 响应，包含预期的业务错误响应。
+def request(base, path, headers=None, payload=None, json_response=True):
+    """读取 HTTP JSON 或纯文本响应，包含预期的业务错误响应。
 
     Args:
         base: 本次验证的服务地址。
         path: 请求路径。
         headers: 可选的语言头。
         payload: 可选的 POST JSON 请求体。
+        json_response: 是否按 JSON 解析响应，False 时读取文本。
     Returns:
-        HTTP 状态、JSON 响应和响应头。
+        HTTP 状态、解析后的响应和响应头。
     """
     data = json.dumps(payload, ensure_ascii=False).encode() if payload is not None else None
     req = urllib.request.Request(base + path, data=data,
@@ -32,7 +33,9 @@ def request(base, path, headers=None, payload=None):
     except urllib.error.HTTPError as error:
         response = error
     with response:
-        return response.status, json.load(response), response.headers
+        body = json.load(response) if json_response else response.read().decode(
+            response.headers.get_content_charset() or "utf-8")
+        return response.status, body, response.headers
 
 
 def check(name, condition):
@@ -138,6 +141,10 @@ def verify(base):
         status, body, _ = request(base, "/demo/products/text", {"X-Language": language})
         check("CommonResult 字符串 data " + language, status == 200
               and body["data"] == expected and body["code"] == 0 and body["msg"] == "success")
+        status, body, headers = request(base, "/demo/products/text/raw", {"X-Language": language},
+                                        json_response=False)
+        check("裸字符串保持纯文本响应 " + language, status == 200 and body == expected
+              and headers.get_content_type() == "text/plain" and headers.get_content_charset() == "utf-8")
 
 
 def main():
