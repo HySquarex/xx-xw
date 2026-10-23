@@ -14,6 +14,7 @@
         <module>i18n-starter</module>
         <module>i18n-response-starter</module>
         <module>translation-api</module>
+        <module>translation-client</module>
         <module>business-server</module>
         <module>translation-server</module>
     </modules>

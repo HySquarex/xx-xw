@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 第二阶段商品示例；HTTP 请求和最终响应由统一过滤器记录。
+ * 自动响应翻译商品示例；HTTP 请求和最终响应由统一过滤器记录。
  */
 @RestController
 @RequestMapping("/demo/products")
@@ -39,9 +39,9 @@ public class ProductController {
     }
 
     /**
-     * 演示部分字段缺少译文时，其余字段仍可翻译。
+     * 演示新原文：中心可生成译文，供应商关闭且未录入时保留原文。
      *
-     * @return 商品名保留原文，其他已收录字段使用目标语言
+     * @return 按中心可用译文回填的商品，缺失项保留原文
      */
     @GetMapping("/unknown")
     @I18nResponse(scene = "business.product")

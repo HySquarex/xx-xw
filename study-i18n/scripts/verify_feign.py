@@ -5,42 +5,12 @@ from contextlib import ExitStack
 import hashlib
 import json
 import os
-from pathlib import Path
-import socket
-import subprocess
 
 import verify as business
 import verify_translation as center
+from verify_translation import launch
 
 PATH = "/demo/translation/remote"
-
-
-def launch(stack, module, log_name, arguments):
-    """启动独立端口服务，并登记退出时的进程清理。
-
-    Args:
-        stack: 管理日志文件和进程的资源栈。
-        module: 待启动模块。
-        log_name: 本次日志文件名。
-        arguments: Spring Boot 启动参数。
-    Returns:
-        子进程、服务地址与日志路径。
-    """
-    jar = business.ROOT / module / "target" / (module + "-1.0-SNAPSHOT.jar")
-    if not jar.exists():
-        raise FileNotFoundError("请先运行 mvn package")
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        port = listener.getsockname()[1]
-    run = business.ROOT / ".run"
-    run.mkdir(exist_ok=True)
-    log_path = run / log_name
-    log = stack.enter_context(log_path.open("w"))
-    java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if "JAVA_HOME" in os.environ else "java"
-    process = subprocess.Popen([java, "-jar", str(jar), "--server.port=" + str(port), *arguments],
-                               cwd=business.ROOT, stdout=log, stderr=subprocess.STDOUT)
-    stack.callback(center.stop, process)
-    return process, f"http://127.0.0.1:{port}", log_path
 
 
 def verify(base, center_base, log_path, live):
@@ -91,7 +61,7 @@ def verify(base, center_base, log_path, live):
     status, body, _ = business.request(base, PATH, payload={**center.BASE, "target": "ja_JP", "texts": [center.TEXT]})
     business.check("拒绝非约定目标语言", status == 400 and body["code"] == 400)
     status, body, _ = business.request(base, "/demo/products", {"X-Language": "en_US"})
-    business.check("原商品仍使用演示引擎", status == 200 and body["data"][0]["name"] == "Wellness Tea")
+    business.check("商品响应已使用中心译文", status == 200 and body["data"][0]["name"] == "Remote English")
     if live:
         text = "欢迎学习远程翻译"
         payload = {**center.BASE, "scene": "verification.feign", "texts": [text]}
@@ -115,6 +85,8 @@ def main():
         center_process, center_base, center_log = launch(stack, "translation-server", f"verification-feign-center-{suffix}.log", [
             "--study.translation.aliyun.enabled=" + str(args.live).lower()])
         center.wait_ready(center_process, center_base)
+        for text in ("帮助保持健康", "精选商品"):
+            center.save(center_base, text, "Manual fixture: " + text)
         process, base, log_path = launch(stack, "business-server", f"verification-feign-business-{suffix}.log", [
             "--spring.cloud.openfeign.client.config.translation-center.url=" + center_base,
             "--spring.cloud.openfeign.client.config.translation-center.loggerLevel=full",
@@ -127,10 +99,10 @@ def main():
             status, body, _ = business.request(base, PATH, {"X-Language": language}, {**center.BASE, "texts": [center.TEXT]})
             business.check("中心离线返回502 " + language, status == 502 and body["code"] == 502 and body["msg"] == message)
         status, body, _ = business.request(base, "/demo/products/text/raw", {"X-Language": "en_US"}, json_response=False)
-        business.check("中心离线不影响原裸String接口", status == 200 and body == "Helps maintain health")
+        business.check("中心离线裸String保留原文", status == 200 and body == "帮助保持健康")
     calls = center_log.read_text().count("Aliyun request scene=")
     business.check("阿里云调用次数符合预期", calls >= 1 if args.live else calls == 0)
-    report = {"stage": "4.1", "live": args.live, "passed": len(business.RESULTS), "api_attempts": calls,
+    report = {"stage": "4.2", "live": args.live, "passed": len(business.RESULTS), "api_attempts": calls,
               "sample": sample, "checks": business.RESULTS}
     (business.ROOT / f".run/last-feign-{suffix}-verification.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(report, ensure_ascii=False, indent=2))

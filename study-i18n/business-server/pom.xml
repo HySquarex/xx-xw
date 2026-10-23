@@ -10,17 +10,8 @@
     <dependencies>
         <dependency>
             <groupId>com.xx</groupId>
-            <artifactId>i18n-response-starter</artifactId>
+            <artifactId>translation-client</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.xx</groupId>
-            <artifactId>translation-api</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
     </dependencies>
     <build>

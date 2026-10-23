@@ -185,6 +185,34 @@ def stop(process):
         process.wait(timeout=5)
 
 
+def launch(stack, module, log_name, arguments):
+    """启动独立端口服务，并登记退出时的进程清理。
+
+    Args:
+        stack: 管理日志文件和进程的资源栈。
+        module: 待启动模块。
+        log_name: 本次日志文件名。
+        arguments: Spring Boot 启动参数。
+    Returns:
+        子进程、服务地址与日志路径。
+    """
+    jar = ROOT / module / "target" / (module + "-1.0-SNAPSHOT.jar")
+    if not jar.exists():
+        raise FileNotFoundError("请先运行 mvn package")
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    run = ROOT / ".run"
+    run.mkdir(exist_ok=True)
+    log_path = run / log_name
+    log = stack.enter_context(log_path.open("w"))
+    java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if "JAVA_HOME" in os.environ else "java"
+    process = subprocess.Popen([java, "-jar", str(jar), "--server.port=" + str(port), *arguments],
+                               cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+    stack.callback(stop, process)
+    return process, f"http://127.0.0.1:{port}", log_path
+
+
 def main():
     """在临时端口验收中心，再重启验证内存清空，最后保存报告并清理进程。"""
     jar = ROOT / "translation-server/target/translation-server-1.0-SNAPSHOT.jar"

@@ -1,5 +1,7 @@
 # 第四阶段第一步：Feign 调用通路
 
+4.2 已把 Feign 注册移到 translation-client 自动配置，并以远程引擎替换生产演示词典。 [整体总结与架构图](architecture.md)。以下保留该阶段的说明。
+
 本步只接通独立演示入口，保留原有 DemoTranslationEngine。学习顺序是先看清两个服务如何通信，再在 4.2 将同一 Feign 客户端交给自动响应翻译组件使用。
 
 ## 模块关系

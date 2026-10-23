@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""启动一个独立业务进程，验证静态文案与第二阶段响应翻译。"""
+"""启动真实业务和中心，验证自动远程翻译；--live 使用真实阿里云。"""
+import argparse
+from contextlib import ExitStack
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,11 +12,13 @@ import time
 import urllib.error
 import urllib.request
 
+import verify_translation as center
+
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = []
 
 
-def request(base, path, headers=None, payload=None, json_response=True):
+def request(base, path, headers=None, payload=None, json_response=True, timeout=5):
     """读取 HTTP JSON 或纯文本响应，包含预期的业务错误响应。
 
     Args:
@@ -22,6 +27,7 @@ def request(base, path, headers=None, payload=None, json_response=True):
         headers: 可选的语言头。
         payload: 可选的 POST JSON 请求体。
         json_response: 是否按 JSON 解析响应，False 时读取文本。
+        timeout: HTTP 请求最长等待秒数。
     Returns:
         HTTP 状态、解析后的响应和响应头。
     """
@@ -29,7 +35,7 @@ def request(base, path, headers=None, payload=None, json_response=True):
     req = urllib.request.Request(base + path, data=data,
                                  headers={"Content-Type": "application/json", **(headers or {})})
     try:
-        response = urllib.request.urlopen(req, timeout=5)
+        response = urllib.request.urlopen(req, timeout=timeout)
     except urllib.error.HTTPError as error:
         response = error
     with response:
@@ -147,34 +153,126 @@ def verify(base):
               and headers.get_content_type() == "text/plain" and headers.get_content_charset() == "utf-8")
 
 
+def seed_translations(base):
+    """将原演示词典作为人工译文测试数据写入真实中心，不在生产代码中保留词典。
+
+    Args:
+        base: 翻译中心地址。
+    """
+    for target, translations in [
+        ("en_US", ["Wellness Tea", "Helps maintain health", "Selected product"]),
+        ("zh_TW", ["健康茶", "幫助保持健康", "精選商品"]),
+    ]:
+        for text, translated in zip(["健康茶", "帮助保持健康", "精选商品"], translations):
+            center.save(base, text, translated, target=target)
+
+
+def verify_remote(base, center_base, log_path):
+    """验证中心更新可见、收集器去重和不需要翻译时跳过远程请求。
+
+    Args:
+        base: 业务服务地址。
+        center_base: 翻译中心地址。
+        log_path: 业务日志文件路径。
+    """
+    before = log_path.read_text().count("Remote translation request body=")
+    request(base, "/demo/products", {"X-Language": "zh_CN"})
+    request(base, "/demo/products/plain", {"X-Language": "en_US"})
+    check("简体及无注解接口不调用中心", log_path.read_text().count("Remote translation request body=") == before)
+    request(base, "/demo/products", {"X-Language": "en_US"})
+    calls = [json.loads(line.split("Remote translation request body=", 1)[1])
+             for line in log_path.read_text().splitlines() if "Remote translation request body=" in line]
+    check("一个响应仅一次批量调用且文本去重", len(calls) == before + 1 and calls[-1] == {
+        "texts": ["健康茶", "帮助保持健康", "精选商品"], "source": "zh_CN", "target": "en_US", "scene": "business.product"})
+    center.save(center_base, "健康茶", "Updated Center Tea")
+    status, body, _ = request(base, "/demo/products", {"X-Language": "en_US"})
+    check("修改中心译文立即影响自动响应", status == 200 and body["data"][0]["name"] == "Updated Center Tea")
+
+
+def verify_fallback(base):
+    """验证中心不可连接时三个响应形态均正常返回原文。
+
+    Args:
+        base: 业务服务地址。
+    """
+    for language in ("en_US", "zh_TW"):
+        status, body, _ = request(base, "/demo/products", {"X-Language": language})
+        check("中心离线商品响应保留原文 " + language, status == 200 and body["code"] == 0 and
+              all(p["name"] == "健康茶" and p["description"] == "帮助保持健康" and p["tags"] == ["精选商品", "精选商品"]
+                  for p in body["data"]))
+        status, body, _ = request(base, "/demo/products/text", {"X-Language": language})
+        check("中心离线CommonResult字符串保留原文 " + language, status == 200 and body["data"] == "帮助保持健康")
+        status, body, headers = request(base, "/demo/products/text/raw", {"X-Language": language}, json_response=False)
+        check("中心离线裸String保留纯文本 " + language, status == 200 and body == "帮助保持健康"
+              and headers.get_content_type() == "text/plain" and headers.get_content_charset() == "utf-8")
+
+
+def verify_live(base, center_base, center_log):
+    """检查真实机器译文自动回填到字段、包装字符串和裸字符串。
+
+    Args:
+        base: 业务服务地址。
+        center_base: 翻译中心地址。
+        center_log: 中心日志路径。
+    Returns:
+        实际返回的机器译文样例。
+    """
+    texts = ["健康茶", "帮助保持健康", "精选商品"]
+    check("真实翻译前无预置译文", center.query(center_base, texts) == {})
+    status, body, _ = request(base, "/demo/products", {"X-Language": "en_US"}, timeout=25)
+    translations = center.query(center_base, texts)
+    expected = {text: translations.get(hashlib.sha256(text.encode()).hexdigest()) for text in texts}
+    check("三个字段真实翻译完成", status == 200 and all(value and value != text for text, value in expected.items()))
+    check("嵌套字段列表按真实译文回填", all(p["name"] == expected[texts[0]] and p["description"] == expected[texts[1]]
+          and p["tags"] == [expected[texts[2]], expected[texts[2]]] for p in body["data"]))
+    check("真实翻译不修改编码价格及外层消息", body["msg"] == "success" and all(p["code"] == "健康茶" and p["price"] == 29.9 for p in body["data"]))
+    before = center_log.read_text().count("Aliyun request scene=")
+    status, body, _ = request(base, "/demo/products/text", {"X-Language": "en_US"})
+    check("CommonResult字符串真实译文回填", status == 200 and body["data"] == expected[texts[1]])
+    status, body, headers = request(base, "/demo/products/text/raw", {"X-Language": "en_US"}, json_response=False)
+    check("裸String真实译文保持纯文本", status == 200 and body == expected[texts[1]] and headers.get_content_type() == "text/plain")
+    request(base, "/demo/products", {"X-Language": "en_US"})
+    check("重复响应由中心复用译文不再调用阿里云", center_log.read_text().count("Aliyun request scene=") == before)
+    status, body, _ = request(base, "/demo/products", {"X-Language": "zh_CN"})
+    check("简体原文不污染且不调用阿里云", status == 200 and body["data"][0]["name"] == "健康茶"
+          and center_log.read_text().count("Aliyun request scene=") == before)
+    status, body, _ = request(base, "/demo/products/text/raw", {"X-Language": "zh_TW"}, json_response=False, timeout=15)
+    traditional = center.query(center_base, [texts[1]], target="zh_TW").get(hashlib.sha256(texts[1].encode()).hexdigest())
+    check("繁体真实译文自动回填", status == 200 and bool(traditional) and body == traditional and body != texts[1])
+    return {"en_US": expected, "zh_TW": {texts[1]: traditional}}
+
+
 def main():
-    """启动临时端口上的服务、保存验证结果并清理子进程。"""
-    jar = ROOT / "business-server/target/business-server-1.0-SNAPSHOT.jar"
-    if not jar.exists():
-        raise FileNotFoundError("先在 study-i18n 目录执行 mvn package")
-    run = ROOT / ".run"
-    run.mkdir(exist_ok=True)
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        port = listener.getsockname()[1]
-    java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if "JAVA_HOME" in os.environ else "java"
-    with (run / "verification-business-server.log").open("w") as log:
-        process = subprocess.Popen([java, "-jar", str(jar), "--server.port=" + str(port)],
-                                   cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
-        try:
-            base = f"http://127.0.0.1:{port}"
-            wait_ready(process, base)
+    """运行双服务自动响应翻译检查、保存报告，并清理本次进程。"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live", action="store_true", help="真实阿里云检查，正常4次API请求，失败可能重试")
+    args = parser.parse_args()
+    if args.live and not all(os.environ.get(name) for name in ("ALIBABA_CLOUD_ACCESS_KEY_ID", "ALIBABA_CLOUD_ACCESS_KEY_SECRET")):
+        raise RuntimeError("请先加载本机 .run/aliyun.env")
+    suffix = "live" if args.live else "offline"
+    with ExitStack() as stack:
+        center_process, center_base, center_log = center.launch(stack, "translation-server", f"verification-response-center-{suffix}.log", [
+            "--study.translation.aliyun.enabled=" + str(args.live).lower()])
+        center.wait_ready(center_process, center_base)
+        if not args.live:
+            seed_translations(center_base)
+        process, base, log_path = center.launch(stack, "business-server", f"verification-response-business-{suffix}.log", [
+            "--spring.cloud.openfeign.client.config.translation-center.url=" + center_base])
+        wait_ready(process, base)
+        samples = None
+        if args.live:
+            samples = verify_live(base, center_base, center_log)
+        else:
             verify(base)
-            report = {"stage": 2, "passed": len(RESULTS), "checks": RESULTS}
-            (run / "last-verification.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
-        finally:
-            process.terminate()
-            try:
-                process.wait(timeout=8)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=5)
-    print(f"通过 {len(RESULTS)} 项验证，本次启动的进程已停止。")
+            verify_remote(base, center_base, log_path)
+        center.stop(center_process)
+        verify_fallback(base)
+    calls = center_log.read_text().count("Aliyun request scene=")
+    check("API调用次数符合本次模式", calls >= 4 if args.live else calls == 0)
+    report = {"stage": "4.2", "live": args.live, "passed": len(RESULTS), "api_attempts": calls,
+              "samples": samples, "checks": RESULTS}
+    (ROOT / f".run/last-response-{suffix}-verification.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
