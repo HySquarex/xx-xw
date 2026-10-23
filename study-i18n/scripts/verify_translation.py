@@ -16,7 +16,7 @@ TEXT = "健康茶"
 BASE = {"source": "zh_CN", "target": "en_US", "scene": "business.product"}
 
 
-def request(base, path, payload, method="POST", language="en_US"):
+def request(base, path, payload, method="POST", language="en_US", timeout=5):
     """调用翻译中心并读取统一响应，包括预期的输入错误。
 
     Args:
@@ -25,13 +25,14 @@ def request(base, path, payload, method="POST", language="en_US"):
         payload: JSON 请求内容。
         method: HTTP 请求方法。
         language: 错误文案语言，与正文中的源语言和目标语言独立。
+        timeout: 请求最长等待秒数。
     Returns:
         HTTP 状态和 JSON 响应。
     """
     req = urllib.request.Request(base + path, data=json.dumps(payload, ensure_ascii=False).encode(), method=method,
                                  headers={"Content-Type": "application/json", "X-Language": language})
     try:
-        response = urllib.request.urlopen(req, timeout=5)
+        response = urllib.request.urlopen(req, timeout=timeout)
     except urllib.error.HTTPError as error:
         response = error
     with response:
@@ -119,6 +120,20 @@ def verify(base):
     status, body = request(base, "/translations/query", {**BASE, "texts": [TEXT]}, language="zh_TW")
     check("请求头语言不覆盖正文目标语言", status == 200 and body["data"]["translations"] == {key: "Updated Tea"})
 
+    for name, payload, expected in [
+        ("翻译接口优先复用已有译文", {**BASE, "texts": [TEXT, TEXT]}, {key: "Updated Tea"}),
+        ("供应商关闭时保留命中项", {**BASE, "texts": [TEXT, "未录入"]}, {key: "Updated Tea"}),
+        ("供应商关闭时缺失项省略", {**BASE, "texts": ["未录入"]}, {}),
+        ("同语言直接返回原文", {**BASE, "source": "en_US", "texts": ["Hello", "Hello"]},
+         {hashlib.sha256(b"Hello").hexdigest(): "Hello"}),
+    ]:
+        status, body = request(base, "/translations/translate", payload)
+        check(name, status == 200 and body["code"] == 0 and body["data"]["translations"] == expected)
+    check("关闭供应商不会写入虚构译文", query(base, ["未录入"]) == {})
+    for field, value in [("texts", []), ("texts", [" "]), ("target", "ja_JP"), ("scene", "")]:
+        status, body = request(base, "/translations/translate", {**BASE, "texts": [TEXT], field: value})
+        check("翻译接口边界 " + field, status == 400 and body["code"] == 400)
+
     valid_save = {**BASE, "text": TEXT, "translation": "Valid"}
     for field, value in [("text", " "), ("text", None), ("translation", ""), ("translation", None),
                          ("scene", " "), ("source", None), ("source", "de_DE"),
@@ -183,7 +198,8 @@ def main():
             with socket.socket() as listener:
                 listener.bind(("127.0.0.1", 0))
                 port = listener.getsockname()[1]
-            process = subprocess.Popen([java, "-jar", str(jar), "--server.port=" + str(port)],
+            process = subprocess.Popen([java, "-jar", str(jar), "--server.port=" + str(port),
+                                        "--study.translation.aliyun.enabled=false"],
                                        cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
             try:
                 base = f"http://127.0.0.1:{port}"
@@ -194,7 +210,7 @@ def main():
                     verify(base)
             finally:
                 stop(process)
-    report = {"stage": "3.1", "passed": len(RESULTS), "checks": RESULTS}
+    report = {"stage": "3.2", "passed": len(RESULTS), "checks": RESULTS}
     (run / "last-translation-verification.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     print(f"通过 {len(RESULTS)} 项中心验证，本次启动的进程已停止。")
 

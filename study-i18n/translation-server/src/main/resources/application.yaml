@@ -4,3 +4,15 @@ spring:
 server:
   address: 127.0.0.1
   port: ${TRANSLATION_PORT:18083}
+
+study:
+  translation:
+    aliyun:
+      enabled: ${ALIYUN_TRANSLATION_ENABLED:false}
+      access-key-id: ${ALIBABA_CLOUD_ACCESS_KEY_ID:}
+      access-key-secret: ${ALIBABA_CLOUD_ACCESS_KEY_SECRET:}
+      endpoint: ${ALIYUN_TRANSLATION_ENDPOINT:mt.cn-hangzhou.aliyuncs.com}
+      connect-timeout-millis: 300
+      read-timeout-millis: 1200
+      max-attempts: 3
+      retry-interval-millis: 300

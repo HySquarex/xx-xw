@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 /**
- * 保存当前进程内的人工译文，使用复合键隔离语言与业务场景。
+ * 保存当前进程内的人工译文和机器译文，使用复合键隔离语言与业务场景。
  */
 @Component
 public class InMemoryTranslationStore {
@@ -25,6 +25,21 @@ public class InMemoryTranslationStore {
      */
     public String put(String source, String target, String scene, String textHash, String translation) {
         return translations.put(new TranslationKey(source, target, scene, textHash), translation);
+    }
+
+    /**
+     * 机器译文仅在记录不存在时写入，不覆盖并发人工录入的内容。
+     *
+     * @param source 源语言
+     * @param target 目标语言
+     * @param scene 业务场景
+     * @param textHash 原文 SHA-256
+     * @param translation 机器译文
+     * @return 已有译文，或本次成功写入的译文
+     */
+    public String putIfAbsent(String source, String target, String scene, String textHash, String translation) {
+        String previous = translations.putIfAbsent(new TranslationKey(source, target, scene, textHash), translation);
+        return previous == null ? translation : previous;
     }
 
     /**

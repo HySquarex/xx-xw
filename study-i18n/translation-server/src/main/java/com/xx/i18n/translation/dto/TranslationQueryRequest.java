@@ -18,8 +18,11 @@ public record TranslationQueryRequest(
         @NotEmpty(message = "{validation.translation.texts}")
         List<@NotBlank(message = "{validation.translation.text}") String> texts,
         @NotNull(message = "{validation.translation.language.required}")
-        @Pattern(regexp = "zh_CN|en_US|zh_TW", message = "{validation.translation.language.supported}") String source,
+        @Pattern(regexp = "zh_CN|en_US|zh_TW", message = "{validation.translation.language.supported}")
+        String source,
         @NotNull(message = "{validation.translation.language.required}")
-        @Pattern(regexp = "zh_CN|en_US|zh_TW", message = "{validation.translation.language.supported}") String target,
-        @NotBlank(message = "{validation.translation.scene}") String scene) {
+        @Pattern(regexp = "zh_CN|en_US|zh_TW", message = "{validation.translation.language.supported}")
+        String target,
+        @NotBlank(message = "{validation.translation.scene}")
+        String scene) {
 }

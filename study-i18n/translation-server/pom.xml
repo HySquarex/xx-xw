@@ -13,6 +13,22 @@
             <artifactId>i18n-starter</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- 与原项目阿里云供应商保持相同 SDK 版本。 -->
+        <dependency>
+            <groupId>com.aliyun</groupId>
+            <artifactId>alimt20181012</artifactId>
+            <version>1.5.2</version>
+        </dependency>
+        <dependency>
+            <groupId>com.aliyun</groupId>
+            <artifactId>tea-openapi</artifactId>
+            <version>0.3.6</version>
+        </dependency>
+        <dependency>
+            <groupId>com.aliyun</groupId>
+            <artifactId>credentials-java</artifactId>
+            <version>0.3.12</version>
+        </dependency>
     </dependencies>
     <build>
         <plugins>

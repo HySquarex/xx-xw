@@ -5,6 +5,7 @@ import com.xx.i18n.translation.dto.TranslationQueryRequest;
 import com.xx.i18n.translation.dto.TranslationQueryResponse;
 import com.xx.i18n.translation.dto.TranslationSaveRequest;
 import com.xx.i18n.translation.service.TranslationService;
+import com.xx.i18n.translation.service.CenterTranslationEngine;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -21,14 +22,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class TranslationController {
 
     private final TranslationService service;
+    private final CenterTranslationEngine engine;
 
     /**
      * 创建翻译中心接口。
      *
      * @param service 译文业务服务
+     * @param engine 补齐缺失译文的中心引擎
      */
-    public TranslationController(TranslationService service) {
+    public TranslationController(TranslationService service, CenterTranslationEngine engine) {
         this.service = service;
+        this.engine = engine;
     }
 
     /**
@@ -52,4 +56,16 @@ public class TranslationController {
     public CommonResult<TranslationQueryResponse> query(@Valid @RequestBody TranslationQueryRequest request) {
         return CommonResult.success(service.query(request));
     }
+
+    /**
+     * 获取译文，并通过真实供应商补齐尚未录入的文本。
+     *
+     * @param request 文本列表及语言、场景条件
+     * @return 已有及本次成功生成的译文
+     */
+    @PostMapping("/translate")
+    public CommonResult<TranslationQueryResponse> translate(@Valid @RequestBody TranslationQueryRequest request) {
+        return CommonResult.success(engine.translate(request));
+    }
+
 }
