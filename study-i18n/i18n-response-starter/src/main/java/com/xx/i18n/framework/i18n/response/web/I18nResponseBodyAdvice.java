@@ -94,7 +94,8 @@ public class I18nResponseBodyAdvice implements ResponseBodyAdvice<Object> {
             return body;
         }
         try {
-            JsonNode translated = translator.translate(body, target, annotation(returnType).scene());
+            I18nResponse configuration = annotation(returnType);
+            JsonNode translated = translator.translate(body, target, configuration.scene(), configuration.mode());
             if (body instanceof CommonResult<?>) {
                 return mapper.treeToValue(translated, CommonResult.class);
             }

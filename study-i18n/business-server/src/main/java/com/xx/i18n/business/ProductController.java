@@ -50,6 +50,17 @@ public class ProductController {
     }
 
     /**
+     * 演示直接翻译 CommonResult 的字符串 data，外层消息保持原样。
+     *
+     * @return 按请求语言翻译的商品说明
+     */
+    @GetMapping("/text")
+    @I18nResponse(scene = "business.product", mode = I18nResponse.Mode.DATA_TEXT)
+    public CommonResult<String> text() {
+        return CommonResult.success("帮助保持健康");
+    }
+
+    /**
      * 创建商品；编码刻意与商品名相同，观察未标注字段是否保持原值。
      *
      * @param name 商品名称

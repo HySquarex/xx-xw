@@ -46,7 +46,36 @@ HTTP 请求和最终响应继续由已有 RequestResponseLogFilter 统一记录�
 
 原项目 V2 的响应 starter 位于 `zfqh-framework/zfqh-spring-boot-starter-i18n-response`。本阶段保留其核心分工：响应声明注解、ResponseBodyAdvice、TextSlot 收集、SHA-256 去重、TranslationEngine SPI、译文回填和失败保留原文。
 
-当前只实现注解字段这一条路径。原项目的扫描模式、路径规则、缓存选项、中心客户端等后续能力没有提前搬入；TranslationRequest / TranslationResult 也仅保留当前链路需要的数据。收集器使用 Jackson 属性定义，避免简单按 Java 字段名定位时遗漏重命名字段或处理被忽略字段。
+基础实现使用注解字段路径；新增的 DATA_TEXT 模式只直接处理 CommonResult 的字符串 data。原项目的扫描模式、路径规则、缓存选项、中心客户端等后续能力没有提前搬入；TranslationRequest / TranslationResult 也仅保留当前链路需要的数据。收集器使用 Jackson 属性定义，避免简单按 Java 字段名定位时遗漏重命名字段或处理被忽略字段。
+
+## CommonResult<String> 直接翻译
+
+对于字符串 data，不需要新建 VO，也不在 CommonResult.data 上添加全局字段注解。接口显式选择直接文本模式：
+
+```java
+@GetMapping("/text")
+@I18nResponse(scene = "business.product", mode = I18nResponse.Mode.DATA_TEXT)
+public CommonResult<String> text() {
+    return CommonResult.success("帮助保持健康");
+}
+```
+
+示例接口为 `GET /demo/products/text`。en_US 返回的 data 为 `Helps maintain health`，zh_TW 为 `幫助保持健康`，zh_CN 保持原文。
+
+| 模式 | 收集范围 |
+|---|---|
+| ANNOTATED_FIELDS（默认） | 原有 @I18nField 字段，不会翻译普通的字符串 data |
+| DATA_TEXT | 只收集 CommonResult 顶层字符串 data，不递归扫描其他字段 |
+
+Advice 把注解中的 scene 和 mode 一起传给 ResponseTranslator。新增 collectSlots 方法选择收集方式：字段模式仍调用 AnnotationPathCollector；DATA_TEXT 为 data 创建一个 TextSlot，写回操作只修改 JSON 副本的 data 属性。之后的去重、引擎调用、缺失译文回退及异常处理完全复用。
+
+方法级注解优先于类级注解：方法单独声明 @I18nResponse 时，其默认模式也是 ANNOTATED_FIELDS，不继承类注解的 DATA_TEXT。
+
+data 为 null、数字、对象或集合时，DATA_TEXT 保持原值且不调用引擎；空白字符串也不会调用引擎。msg、msgKey、msgParams 等外层字段均不翻译。缺失译文保留原文，引擎异常时由 Advice 返回原对象。
+
+该模式支持的是 CommonResult<String>，不支持 Controller 直接返回裸 String；转换器限制仍为 Jackson JSON。两种模式都只处理当前响应的 JSON 副本，不修改原始业务对象。
+
+增量验证见 [DATA_TEXT 验证记录](verification-data-text.md)。
 
 ## 边界与练习
 

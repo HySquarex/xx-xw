@@ -41,6 +41,9 @@ curl -H 'X-Language: en_US' http://127.0.0.1:18082/demo/products
 # 繁体中文；zh_CN 则直接返回原文
 curl -H 'X-Language: zh_TW' http://127.0.0.1:18082/demo/products
 
+# 直接翻译 CommonResult<String> 的 data
+curl -H 'X-Language: en_US' http://127.0.0.1:18082/demo/products/text
+
 # 未启用接口注解，仍返回中文
 curl -H 'X-Language: en_US' http://127.0.0.1:18082/demo/products/plain
 
@@ -50,6 +53,8 @@ curl -H 'X-Language: en_US' http://127.0.0.1:18082/demo/products/unknown
 
 英文响应中 `name` 是 `Wellness Tea`，但未标注的 `code` 仍为 `健康茶`。ID、价格和图片 URL 保持原值。当前只有固定演示词典，无法翻译任意文本。
 
+`@I18nResponse` 默认使用 `ANNOTATED_FIELDS` 模式；返回 `CommonResult<String>` 时，显式设置 `mode = I18nResponse.Mode.DATA_TEXT`，只翻译字符串 `data`。外层 `msg` 等字段不参与翻译，非字符串 `data` 保持原样。
+
 按顺序阅读 [第一阶段说明](docs/01-language.md)、[第二阶段说明](docs/02-response.md)。
 
 ## 验证
@@ -58,9 +63,9 @@ curl -H 'X-Language: en_US' http://127.0.0.1:18082/demo/products/unknown
 python3 scripts/verify.py
 ```
 
-脚本在独立端口启动业务进程，验证静态文案、语言优先级、异常、参数校验及响应字段翻译，共 26 项；完成后停止自己的进程。结果写入 `.run/last-verification.json`，日志位于 `.run/verification-business-server.log`。
+脚本在独立端口启动业务进程，验证静态文案、语言优先级、异常、参数校验及响应字段翻译，共 29 项；完成后停止自己的进程。结果写入 `.run/last-verification.json`，日志位于 `.run/verification-business-server.log`。
 
-本次实际结果见 [第二阶段验证记录](docs/verification-stage2.md)；[第一阶段记录](docs/verification.md) 作为历史保留。临时组件测试执行后删除，保留可重复运行的集成自检脚本。
+直接文本模式的增量验收见 [DATA_TEXT 验证记录](docs/verification-data-text.md)。第二阶段基础实现结果见 [第二阶段验证记录](docs/verification-stage2.md)；[第一阶段记录](docs/verification.md) 作为历史保留。临时组件测试执行后删除，保留可重复运行的集成自检脚本。
 
 ## 后续阶段（尚未实现）
 

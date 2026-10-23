@@ -130,6 +130,15 @@ def verify(base):
     _, body, _ = request(base, "/demo/products")
     check("英文请求后仍返回中文原文", body["data"][0]["name"] == "健康茶")
 
+    for language, expected in [
+        ("zh_CN", "帮助保持健康"),
+        ("en_US", "Helps maintain health"),
+        ("zh_TW", "幫助保持健康"),
+    ]:
+        status, body, _ = request(base, "/demo/products/text", {"X-Language": language})
+        check("CommonResult 字符串 data " + language, status == 200
+              and body["data"] == expected and body["code"] == 0 and body["msg"] == "success")
+
 
 def main():
     """启动临时端口上的服务、保存验证结果并清理子进程。"""

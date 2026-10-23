@@ -4,7 +4,10 @@ import cn.hutool.crypto.digest.DigestUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.xx.i18n.common.CommonResult;
 import com.xx.i18n.framework.i18n.core.I18nLocaleUtils;
+import com.xx.i18n.framework.i18n.response.annotation.I18nResponse.Mode;
 import com.xx.i18n.framework.i18n.response.spi.*;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,19 +38,20 @@ public class ResponseTranslator {
     }
 
     /**
-     * 在响应副本上翻译注解字段，缺失或空白译文保留原值。
+     * 按模式翻译响应副本中的文本，缺失或空白译文保留原值。
      *
      * @param body 原始响应对象
      * @param target 目标语言
      * @param scene 业务场景
+     * @param mode 待译文本的选择方式
      * @return 翻译后的 JSON 副本
      * @throws JsonProcessingException 引擎调用日志无法序列化时抛出
      */
-    public JsonNode translate(Object body, Locale target, String scene) throws JsonProcessingException {
+    public JsonNode translate(Object body, Locale target, String scene, Mode mode) throws JsonProcessingException {
         // 原始响应转成一个json树
         JsonNode root = mapper.valueToTree(body);
-        // 查找待翻译的字段，并放到slots中
-        List<TextSlot> slots = collector.collect(body, root);
+        // 根据模式收集待译位置，后续去重、引擎调用与回填共用同一条链路。
+        List<TextSlot> slots = collectSlots(body, root, mode);
         // 去重
         Map<String, String> unique = new LinkedHashMap<>();
         for (TextSlot slot : slots) {
@@ -77,5 +81,25 @@ public class ResponseTranslator {
         log.info("Response translation target={} scene={} slots={} unique={} translated={}",
                 target, scene, slots.size(), unique.size(), translated);
         return root;
+    }
+
+    /**
+     * 按模式收集注解字段，或 CommonResult 中的单个字符串 data。
+     *
+     * @param body 原始响应对象
+     * @param root 响应 JSON 副本
+     * @param mode 待译文本的选择方式
+     * @return 待译位置；直接模式遇到非字符串 data 时返回空列表
+     */
+    private List<TextSlot> collectSlots(Object body, JsonNode root, Mode mode) {
+        if (mode == Mode.DATA_TEXT) {
+            if (body instanceof CommonResult<?> result && result.getData() instanceof String
+                    && root.path("data").isTextual()) {
+                return List.of(new TextSlot(root.get("data").textValue(),
+                        translated -> ((ObjectNode) root).put("data", translated)));
+            }
+            return List.of();
+        }
+        return collector.collect(body, root);
     }
 }
