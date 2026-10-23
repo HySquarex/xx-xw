@@ -8,10 +8,11 @@
     </parent>
     <artifactId>study-i18n</artifactId>
     <packaging>pom</packaging>
-    <description>国际化示例第一阶段：语言上下文与静态文案</description>
+    <description>国际化示例：静态文案与注解响应翻译</description>
     <modules>
         <module>i18n-common</module>
         <module>i18n-starter</module>
+        <module>i18n-response-starter</module>
         <module>business-server</module>
     </modules>
     <properties>

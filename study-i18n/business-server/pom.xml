@@ -10,7 +10,7 @@
     <dependencies>
         <dependency>
             <groupId>com.xx</groupId>
-            <artifactId>i18n-starter</artifactId>
+            <artifactId>i18n-response-starter</artifactId>
             <version>${project.version}</version>
         </dependency>
     </dependencies>

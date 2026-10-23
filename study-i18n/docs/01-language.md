@@ -1,6 +1,6 @@
 # 第一阶段：语言上下文与静态文案
 
-本阶段只有 `i18n-common`、`i18n-starter`、`business-server` 三个模块，可独立启动和验收。
+第一阶段由 `i18n-common`、`i18n-starter`、`business-server` 三个模块组成。本文保留第一阶段的学习顺序。
 
 本阶段及后续阶段只保留 `en_US`、`zh_CN`、`zh_TW`。请求头兼容下划线和连字符，响应头使用 `en-US`、`zh-CN`、`zh-TW`。不支持的自定义语言会继续尝试 `Accept-Language`；仍无法匹配时使用 `zh_CN`。
 
@@ -44,4 +44,4 @@ curl -H 'X-Language: en-US' -H 'Content-Type: application/json' \
 
 ## 阶段边界
 
-本阶段验收通过后暂停。下一阶段再添加响应翻译组件，当前目录没有后续阶段的模块与实现代码。
+第一阶段已验收。当前已新增第二阶段响应翻译组件，继续学习见 [第二阶段：响应字段翻译](02-response.md)。第三阶段及之后尚未实现。

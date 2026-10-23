@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""启动一个独立业务进程，验证第一阶段的语言与静态文案。"""
+"""启动一个独立业务进程，验证静态文案与第二阶段响应翻译。"""
 import json
 import os
 from pathlib import Path
@@ -70,7 +70,7 @@ def wait_ready(process, base):
 
 
 def verify(base):
-    """验证语言选择、静态资源、业务异常与表单校验。
+    """验证语言选择、静态资源、异常、表单校验及响应字段翻译。
 
     Args:
         base: 本次验证的服务地址。
@@ -109,6 +109,27 @@ def verify(base):
     status, body, _ = request(base, "/demo/validate", {"X-Language": "en"}, {"name": "健康茶"})
     check("有效表单原样返回", status == 200 and body["code"] == 0 and body["data"] == {"name": "健康茶"})
 
+    for language, name, description, tag in [
+        ("zh_CN", "健康茶", "帮助保持健康", "精选商品"),
+        ("en_US", "Wellness Tea", "Helps maintain health", "Selected product"),
+        ("zh_TW", "健康茶", "幫助保持健康", "精選商品"),
+    ]:
+        status, body, _ = request(base, "/demo/products", {"X-Language": language})
+        products = body["data"]
+        check("注解字段、列表、共享引用 " + language, status == 200 and len(products) == 2
+              and all(p["name"] == name and p["description"] == description
+                      and p["tags"] == [tag, tag] for p in products))
+        check("未标注字段与响应结构 " + language, body["code"] == 0 and body["msg"] == "success"
+              and all(p["id"] == 1 and p["price"] == 29.9 and p["code"] == "健康茶"
+                      and p["imageUrl"] == "https://example.invalid/商品图片.png" for p in products))
+    _, body, _ = request(base, "/demo/products/plain", {"X-Language": "en_US"})
+    check("无接口注解不翻译", body["data"]["name"] == "健康茶" and body["data"]["tags"] == ["精选商品", "精选商品"])
+    _, body, _ = request(base, "/demo/products/unknown", {"X-Language": "en_US"})
+    check("缺失译文局部回退", body["data"]["name"] == "演示词典未收录的中文"
+          and body["data"]["description"] == "Helps maintain health")
+    _, body, _ = request(base, "/demo/products")
+    check("英文请求后仍返回中文原文", body["data"][0]["name"] == "健康茶")
+
 
 def main():
     """启动临时端口上的服务、保存验证结果并清理子进程。"""
@@ -128,7 +149,7 @@ def main():
             base = f"http://127.0.0.1:{port}"
             wait_ready(process, base)
             verify(base)
-            report = {"stage": 1, "passed": len(RESULTS), "checks": RESULTS}
+            report = {"stage": 2, "passed": len(RESULTS), "checks": RESULTS}
             (run / "last-verification.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
         finally:
             process.terminate()
