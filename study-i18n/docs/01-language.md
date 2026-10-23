@@ -44,4 +44,4 @@ curl -H 'X-Language: en-US' -H 'Content-Type: application/json' \
 
 ## 阶段边界
 
-第一阶段已验收。当前已新增第二阶段响应翻译组件，继续学习见 [第二阶段：响应字段翻译](02-response.md)。第三阶段及之后尚未实现。
+第一阶段已验收。当前已新增第二阶段响应翻译组件，继续学习见 [第二阶段：响应字段翻译](02-response.md)。第三阶段第一步已实现，见 [内存翻译中心](03-translation-center.md)。

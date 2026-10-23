@@ -8,12 +8,13 @@
     </parent>
     <artifactId>study-i18n</artifactId>
     <packaging>pom</packaging>
-    <description>国际化示例：静态文案与注解响应翻译</description>
+    <description>国际化示例：静态文案、响应翻译与内存翻译中心</description>
     <modules>
         <module>i18n-common</module>
         <module>i18n-starter</module>
         <module>i18n-response-starter</module>
         <module>business-server</module>
+        <module>translation-server</module>
     </modules>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>

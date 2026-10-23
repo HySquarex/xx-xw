@@ -107,4 +107,4 @@ Advice.supports 仅在 DATA_TEXT 模式下额外允许 StringHttpMessageConverte
 - 使用方法级 JsonView 或 MappingJacksonValue 包装的响应直接放行，避免转换成普通 JSON 树后丢失视图/过滤规则。自定义序列化器改变层次结构等复杂映射不在本阶段支持范围内。
 - 保留原对象可以隔离失败；每次需要序列化 JSON 副本。本阶段未做大型响应性能测试。
 
-可以先在 ProductVO 新加一个字符串字段，不加注解观察原文，再加 @I18nField 并在演示词典补上译文，观察完整链路。第二阶段验收后暂停，下一阶段才是翻译中心。
+可以先在 ProductVO 新加一个字符串字段，不加注解观察原文，再加 @I18nField 并在演示词典补上译文，观察完整链路。第二阶段已验收；继续学习见 [第三阶段第一步：内存翻译中心](03-translation-center.md)。业务服务与中心的远程接入仍待后续阶段。

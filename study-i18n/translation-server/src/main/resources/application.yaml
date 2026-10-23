@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: translation-server
+server:
+  address: 127.0.0.1
+  port: ${TRANSLATION_PORT:18083}
