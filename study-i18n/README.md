@@ -27,16 +27,13 @@ cd /Users/hyy/personal/code/study_group/study-i18n
 mvn clean package
 ```
 
-终端一：启动中心。需要真实机器翻译时，加载本机 Git 忽略的凭据文件（权限 600）；应用不会自动读取该 shell 文件。
+终端一：启动中心。应用自动读取本机 Git 忽略的 `.run/aliyun.env`（权限 600）。IDEA 直接运行 `TranslationApplication` 也会加载；工作目录支持 `study_group`、`study-i18n` 或 `translation-server`。
 
 ```bash
-set -a
-source .run/aliyun.env
-set +a
 bash scripts/run-translation.sh
 ```
 
-不加载凭据、且未通过其他方式启用供应商时，中心默认关闭阿里云，仍能维护和查询人工译文。缺失译文不会被演示词典补齐。
+当前配置默认启用阿里云，启用时必须提供凭据。只需维护和查询人工译文时，设置环境变量 `ALIYUN_TRANSLATION_ENABLED=false`；缺失译文不会被演示词典补齐。
 
 终端二：启动业务服务。
 

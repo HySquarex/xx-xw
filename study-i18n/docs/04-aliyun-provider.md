@@ -52,7 +52,7 @@ POST /translations/translate
 
 | 本项目配置键（前缀 study.translation.aliyun） | 环境变量 / 默认值 |
 |---|---|
-| enabled | ALIYUN_TRANSLATION_ENABLED / false |
+| enabled | ALIYUN_TRANSLATION_ENABLED / true（当前配置） |
 | access-key-id | ALIBABA_CLOUD_ACCESS_KEY_ID |
 | access-key-secret | ALIBABA_CLOUD_ACCESS_KEY_SECRET |
 | endpoint | ALIYUN_TRANSLATION_ENDPOINT / mt.cn-hangzhou.aliyuncs.com |
@@ -67,8 +67,8 @@ POST /translations/translate
 
 ```bash
 ALIYUN_TRANSLATION_ENABLED=true
-ALIBABA_CLOUD_ACCESS_KEY_ID='填写本机AccessKey ID'
-ALIBABA_CLOUD_ACCESS_KEY_SECRET='填写本机AccessKey Secret'
+ALIBABA_CLOUD_ACCESS_KEY_ID=填写本机AccessKey_ID
+ALIBABA_CLOUD_ACCESS_KEY_SECRET=填写本机AccessKey_Secret
 ALIYUN_TRANSLATION_ENDPOINT=mt.cn-hangzhou.aliyuncs.com
 ```
 
@@ -77,13 +77,12 @@ ALIYUN_TRANSLATION_ENDPOINT=mt.cn-hangzhou.aliyuncs.com
 ```bash
 cd /Users/hyy/personal/code/study_group/study-i18n
 mvn package
-set -a
-source .run/aliyun.env
-set +a
 bash scripts/run-translation.sh
 ```
 
-IDE 启动时同样需要为 TranslationApplication 配置上述环境变量；应用不会自行读取这个 shell 文件。
+IDEA 直接运行 `TranslationApplication` 即可。`application.yaml` 通过 `spring.config.import` 把 `.run/aliyun.env` 作为 properties 文件加载，支持工作目录为 `study_group`、`study-i18n` 或 `translation-server`。文件使用普通 `KEY=value` 格式，不加引号、`export` 或 Shell 表达式；它不会作为 Shell 脚本执行。IDEA 中显式配置的同名环境变量优先于文件值，修改文件后需要重启应用。
+
+文件导入是可选的，未找到文件时仍可使用外部环境变量；启用阿里云但缺少凭据时，原有启动校验仍会报错。运行 Python 验证脚本时仍需先执行 `set -a; source .run/aliyun.env; set +a`，因为 Python 脚本读取的是进程环境变量。
 
 服务账号需要开通机器翻译通用版及 `alimt:TranslateGeneral` 权限，见 [阿里云 TranslateGeneral 文档](https://help.aliyun.com/zh/machine-translation/developer-reference/api-alimt-2018-10-12-translategeneral)。API 的单条原文长度上限为 5000，本实现按 Java String.length() 检查，超长项省略；计数方式见 [官方调用 FAQ](https://help.aliyun.com/zh/machine-translation/support/faq-about-api-calls)。
 
@@ -100,3 +99,7 @@ curl http://127.0.0.1:18083/translations/translate \
 部分项失败时接口仍返回成功的可用映射，调用方通过缺失的 hash 判断哪些项没有译文。响应翻译侧后续接入时，将继续对缺失项保留原文。
 
 内存译文在进程结束后丢失，重启后再次请求可能再次调用计费 API。真实联调结果与复验命令见 [本步验证记录](verification-aliyun.md)。
+
+### IDEA 自动加载验证（2026-10-27）
+
+使用现有应用依赖和修改后的配置启动非 Web Spring Boot 上下文，直接断言 `AliyunTranslationProperties` 中的凭据与本机文件一致，不输出凭据。六项检查通过：三个支持的工作目录、环境变量覆盖文件、无文件时使用环境变量、无凭据时保留启动校验。未操作 IDEA 界面、未运行完整业务回归、未调用阿里云；临时验证源码已删除。

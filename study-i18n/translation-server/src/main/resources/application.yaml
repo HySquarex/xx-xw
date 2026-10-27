@@ -1,4 +1,10 @@
 spring:
+  config:
+    # IDEA 从聚合项目、示例项目或服务模块启动时均可读取本机凭据。
+    import:
+      - "optional:file:study-i18n/.run/aliyun.env[.properties]"
+      - "optional:file:.run/aliyun.env[.properties]"
+      - "optional:file:../.run/aliyun.env[.properties]"
   application:
     name: translation-server
 server:
@@ -8,7 +14,7 @@ server:
 study:
   translation:
     aliyun:
-      enabled: ${ALIYUN_TRANSLATION_ENABLED:false}
+      enabled: ${ALIYUN_TRANSLATION_ENABLED:true}
       access-key-id: ${ALIBABA_CLOUD_ACCESS_KEY_ID:}
       access-key-secret: ${ALIBABA_CLOUD_ACCESS_KEY_SECRET:}
       endpoint: ${ALIYUN_TRANSLATION_ENDPOINT:mt.cn-hangzhou.aliyuncs.com}

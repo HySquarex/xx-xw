@@ -45,23 +45,20 @@ public class RemoteTranslationEngine implements TranslationEngine {
                 I18nLocaleUtils.toLocaleCode(request.source()), I18nLocaleUtils.toLocaleCode(request.target()), request.scene());
         // shortcut: 当前同步调用并使用 Feign 超时，实际批量业务接入时再增加分批和整体耗时预算。
         try {
-            log.info("Remote translation request body={}", mapper.writeValueAsString(remoteRequest));
+            log.info("准备调用翻译api进行翻译 body={}", mapper.writeValueAsString(remoteRequest));
             CommonResult<TranslationQueryResponse> response = translationApi.translate(remoteRequest);
-            log.info("Remote translation response body={}", mapper.writeValueAsString(response));
+            log.info("翻译api调用完成 body={}", mapper.writeValueAsString(response));
             if (response == null || response.getCode() != 0 || response.getData() == null
                     || response.getData().translations() == null) {
-                log.warn("Remote translation unavailable scene={} target={} code={}", request.scene(),
-                        remoteRequest.target(), response == null ? null : response.getCode());
+                log.warn("翻译api响应错误：{}", mapper.writeValueAsString(response));
                 return new TranslationResult(Map.of());
             }
             return new TranslationResult(response.getData().translations());
         } catch (FeignException exception) {
-            log.warn("Remote translation failed; retaining original text scene={} target={} status={} body={}",
-                    request.scene(), remoteRequest.target(), exception.status(), exception.contentUTF8());
+            log.error("feign调用异常",exception);
             return new TranslationResult(Map.of());
         } catch (JsonProcessingException exception) {
-            log.warn("Remote translation JSON logging failed; retaining original text scene={} type={}",
-                    request.scene(), exception.getClass().getSimpleName());
+            log.warn("json处理失败", exception);
             return new TranslationResult(Map.of());
         }
     }

@@ -41,21 +41,30 @@ public class CenterTranslationEngine {
      * @return 原文哈希到可用译文的映射，失败项省略
      */
     public TranslationQueryResponse translate(TranslationQueryRequest request) {
+        // 先从缓存中查一遍已经存在的译文数据
         Map<String, String> translations = new LinkedHashMap<>(service.query(request).translations());
         Map<String, String> missing = new LinkedHashMap<>();
+        // 遍历需要翻译的文本
         for (String text : new LinkedHashSet<>(request.texts())) {
+            // 计算hash
             String hash = DigestUtil.sha256Hex(text);
+            // 如果已经在缓存中查找到了，不在执行，否则的话需要执行后续逻辑
             if (!translations.containsKey(hash)) {
+                // 原文和译文语言一致的话不需要翻译
                 if (request.source().equals(request.target())) {
                     translations.put(hash, text);
                 } else {
+                    // 否则添加到缺失列表中
                     missing.put(hash, text);
                 }
             }
         }
+
         if (!missing.isEmpty()) {
             try {
+                // 缺失列表不为空的时候，通过翻译提供商进行翻译
                 Map<String, String> generated = provider.translateBatch(missing.values(), request.source(), request.target(), request.scene());
+                // 遍历译文，放到缓存中，并加入到已经翻译的map中
                 for (Map.Entry<String, String> entry : missing.entrySet()) {
                     String translated = generated.get(entry.getValue());
                     if (translated != null && !translated.isBlank()) {

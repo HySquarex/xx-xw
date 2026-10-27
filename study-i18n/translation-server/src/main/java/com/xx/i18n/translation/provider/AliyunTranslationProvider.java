@@ -48,10 +48,12 @@ public class AliyunTranslationProvider implements TranslationProvider {
     @Override
     public Map<String, String> translateBatch(Collection<String> texts, String source, String target, String scene) {
         Map<String, String> translations = new LinkedHashMap<>();
+        // 判断是否启用阿里云翻译
         if (!properties.isEnabled()) {
             log.warn("Aliyun translation disabled, missing={} scene={}", texts.size(), scene);
             return translations;
         }
+        // 将系统语言转化成调用供应商接口需要的语言
         String sourceCode = vendorCode(source);
         String targetCode = vendorCode(target);
         // shortcut: 当前逐条同步翻译，接入批量业务流量时再增加总耗时预算和受限并发。
@@ -65,7 +67,9 @@ public class AliyunTranslationProvider implements TranslationProvider {
                 continue;
             }
             try {
+                // 真正调用阿里云翻译的入口方法，一段文本一段文本的调用
                 String translated = translateOne(text, sourceCode, targetCode, scene);
+                // 拿到译文之后，放到缓存中
                 if (translated != null) {
                     translations.put(text, translated);
                 }
@@ -90,19 +94,25 @@ public class AliyunTranslationProvider implements TranslationProvider {
      */
     private String translateOne(String text, String sourceCode, String targetCode, String scene)
             throws InterruptedException {
+        // 构建aliyun入参请求
         TranslateGeneralRequest request = new TranslateGeneralRequest().setSourceText(text)
-                .setSourceLanguage(sourceCode).setTargetLanguage(targetCode).setFormatType("text").setScene("general");
+                .setSourceLanguage(sourceCode).setTargetLanguage(targetCode)
+                .setFormatType("text").setScene("general");
+        // 重试次数
         for (int attempt = 1; attempt <= properties.getMaxAttempts(); attempt++) {
             if (Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("Translation interrupted");
             }
             try {
                 log.info("Aliyun request scene={} attempt={} body={}", scene, attempt, mapper.writeValueAsString(request));
+                // 运行时参数
                 RuntimeOptions runtime = new RuntimeOptions().setAutoretry(false).setMaxAttempts(1)
                         .setConnectTimeout(properties.getConnectTimeoutMillis()).setReadTimeout(properties.getReadTimeoutMillis());
+                // 获取翻译对应的client，然后调用sdk能力进行翻译
                 TranslateGeneralResponse response = obtainClient().translateGeneralWithOptions(request, runtime);
                 log.info("Aliyun response status={} body={}", response == null ? null : response.getStatusCode(),
                         mapper.writeValueAsString(response == null ? null : response.getBody()));
+                // 判断是否响应成功，响应成功返回解析译文
                 if (response != null && Integer.valueOf(200).equals(response.getStatusCode())
                         && response.getBody() != null && Integer.valueOf(200).equals(response.getBody().getCode())
                         && response.getBody().getData() != null) {
@@ -112,12 +122,15 @@ public class AliyunTranslationProvider implements TranslationProvider {
                     }
                 }
             } catch (InterruptedException exception) {
+                // 线程中断，直接抛出
                 throw exception;
             } catch (Exception exception) {
+                // 其他异常，捕获后不进行特殊的处理，后续进行充重试
                 // SDK 异常文本可能携带签名请求信息，记录类型而不输出凭据或完整异常消息。
                 log.warn("Aliyun call failed scene={} hash={} attempt={} type={}", scene,
                         DigestUtil.sha256Hex(text), attempt, exception.getClass().getSimpleName());
             }
+            // 休眠后重试
             if (attempt < properties.getMaxAttempts()) {
                 Thread.sleep(properties.getRetryIntervalMillis() * attempt);
             }

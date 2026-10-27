@@ -51,9 +51,11 @@ public class TranslationService {
      * @return 已命中的原文哈希及译文映射
      */
     public TranslationQueryResponse query(TranslationQueryRequest request) {
+        // 拿到需要翻译的文本
         var texts = new LinkedHashSet<>(request.texts());
         Map<String, String> translations = new LinkedHashMap<>();
         for (String text : texts) {
+            // 计算sha256,然后从存储里面根据原语言和需要翻译的语言以及hash,去找对应的译文，如果找到了，就放到map中
             String hash = DigestUtil.sha256Hex(text);
             String translation = store.get(request.source(), request.target(), request.scene(), hash);
             if (translation != null) {
