@@ -29,6 +29,7 @@
         <module>study-kafka</module>
         <module>springboot3</module>
         <module>study-i18n</module>
+        <module>study-doris</module>
     </modules>
 
     <properties>

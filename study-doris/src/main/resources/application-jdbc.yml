@@ -1,0 +1,4 @@
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DORIS_JDBC_URL:jdbc:mysql://${DORIS_HOST:127.0.0.1}:${DORIS_QUERY_PORT:9030}/doris_demo?useSSL=false&useServerPrepStmts=false&defaultFetchSize=-2147483648}

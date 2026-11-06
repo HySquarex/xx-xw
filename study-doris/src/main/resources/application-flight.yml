@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    driver-class-name: org.apache.arrow.driver.jdbc.ArrowFlightJdbcDriver
+    # SQL 全部使用 doris_demo.demo_order，不依赖 Flight URL 中的数据库名。
+    url: ${DORIS_FLIGHT_URL:jdbc:arrow-flight-sql://${DORIS_HOST:127.0.0.1}:${DORIS_FLIGHT_PORT:8070}/?useEncryption=false}

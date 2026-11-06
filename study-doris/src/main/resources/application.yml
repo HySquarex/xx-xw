@@ -1,0 +1,34 @@
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8088}
+
+spring:
+  application:
+    name: study-doris
+  profiles:
+    active: '@doris.protocol@'
+  datasource:
+    username: ${DORIS_USERNAME:root}
+    password: ${DORIS_PASSWORD:}
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 0
+      # 启动时不连接/修改数据库，首次调用数据接口时建立连接。
+      initialization-fail-timeout: -1
+      connection-timeout: 10000
+      connection-test-query: SELECT 1
+  sql:
+    init:
+      mode: never
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+    local-cache-scope: STATEMENT
+    default-statement-timeout: 120
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+logging:
+  level:
+    com.xx.studydoris.mapper: ${DORIS_SQL_LOG_LEVEL:INFO}
