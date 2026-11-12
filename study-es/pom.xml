@@ -15,6 +15,7 @@
     <modules>
         <module>es-client</module>
         <module>es-project</module>
+        <module>es-notes-lab</module>
     </modules>
 
     <properties>
