@@ -6,3 +6,5 @@
 **/logs
 **/*.iml
 
+/nacos/work/Tomcat/localhost/nacos/
+/nacos/

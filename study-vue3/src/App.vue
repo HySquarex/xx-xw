@@ -8,12 +8,32 @@ function resetName() {
   // 在 JavaScript 中，使用 .value 读写 ref 的值。
   name.value = ''
 }
+  const count = ref(0)
+  function increaseCount()
+  {
+    count.value++
+  }
+
+  const users = ref([
+    { id: 1, name: '小明' },
+    { id: 2, name: '小红' },
+    { id: 3, name: '小王' },
+  ])
+
+  function addUser(){
+    users.value.push(
+      {
+        id:4,
+        name:"小青"
+      }
+    )
+  }
 </script>
 
 <template>
   <main class="page">
     <section class="card">
-      <p class="eyebrow">我的第一个 Vue 项目</p>
+      <p class="eyebrow">我的前端学习笔记</p>
 
       <!-- 在模板中直接使用 name，双大括号会显示它的值。 -->
       <h1>你好，{{ name || '同学' }}！</h1>
@@ -28,8 +48,20 @@ function resetName() {
       </div>
 
       <p class="hint">修改数据，页面会自动更新。</p>
+
+      <p>按钮点击了{{count}}次</p>
+      <button type="button" @click="increaseCount">加一</button>
+
+      <button @click="addUser">新增用户</button>
     </section>
   </main>
+
+  <h2>用户列表</h2>
+  <ul v-if="users.length>0">
+    <li v-for="user in users" :key="user.id">
+      {{user.name}}
+    </li>
+  </ul>
 </template>
 
 <!-- scoped 让这些样式主要作用于当前组件的元素。 -->
