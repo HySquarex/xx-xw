@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>拾记 · 把日常写成故事</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" type="module"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/">拾记<span>NOTES & MOMENTS</span></a>
+    <nav aria-label="主导航">
+      <button data-view="discover" class="nav-item active">◉ <span>发现日常</span></button>
+      <button data-view="mine" class="nav-item">▤ <span>我的笔记</span></button>
+      <button data-view="editor" class="nav-item">＋ <span>写一篇笔记</span></button>
+      <button data-view="admin" class="nav-item admin-only" hidden>◇ <span>内容管理</span></button>
+    </nav>
+    <div class="sidebar-bottom"><p>记录生活的切片，<br>也收藏不经意的灵感。</p><button id="account" class="account">登录，开始记录 ↗</button></div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <span class="eyebrow">A LITTLE EVERYDAY INSPIRATION</span>
+      <form id="search-form" class="search"><label class="sr-only" for="keyword">搜索笔记</label><input id="keyword" placeholder="搜索你的下一份灵感…"><button aria-label="搜索">⌕</button></form>
+    </header>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <section id="feed-view">
+      <div class="hero"><div><span class="eyebrow">每个平凡的日子，都值得被记录</span><h1>在日常里，<br>发现一点<span>不一样。</span></h1><p>山野的风，街角的咖啡，还有你想分享的小事。</p></div><div class="hero-art" aria-hidden="true"><span class="sun"></span><span class="hill back"></span><span class="hill front"></span><span class="art-caption">TAKE THE SLOW WAY HOME.</span></div></div>
+      <div class="section-title"><div><span class="eyebrow">THE NOTEBOOK</span><h2 id="feed-title">最新笔记</h2></div><span id="feed-count" class="muted"></span></div>
+      <div id="note-grid" class="note-grid"></div>
+      <div class="pagination"><button id="previous" class="secondary">上一页</button><span id="page-info"></span><button id="next" class="secondary">下一页</button></div>
+    </section>
+    <section id="editor-view" hidden>
+      <div class="section-title"><div><span class="eyebrow">MAKE A LITTLE MEMORY</span><h1>写下这一刻</h1></div><button id="new-draft" class="secondary">新建草稿</button></div>
+      <form id="note-form" class="panel editor">
+        <label for="note-title">笔记标题</label><input id="note-title" name="title" maxlength="160" required placeholder="给今天的故事起个名字">
+        <label for="note-content">正文</label><textarea id="note-content" name="content" rows="12" required placeholder="分享你的经历、发现或小小心得…"></textarea>
+        <div class="form-row"><div><label for="note-category">分类</label><input id="note-category" name="category" maxlength="64" required value="生活"></div><div><label for="note-tags">标签，用逗号分隔</label><input id="note-tags" name="tags" placeholder="周末, 徒步, 杭州"></div></div>
+        <label for="note-cover">封面图片链接（选填）</label><input id="note-cover" name="coverUrl" type="url" maxlength="2048" placeholder="https://…">
+        <p id="editor-state" class="muted">草稿仅自己可见，发布前会检查内容。</p>
+        <div class="actions"><button name="action" value="save" class="secondary">保存草稿</button><button name="action" value="publish" class="primary">发布笔记 ↗</button></div>
+      </form>
+    </section>
+    <section id="admin-view" hidden>
+      <div class="section-title"><div><span class="eyebrow">A SPACE FOR BETTER CONVERSATIONS</span><h1>内容管理</h1></div><button id="reload-words" class="secondary">重新加载词库</button></div>
+      <p id="word-runtime" class="muted"></p>
+      <div class="admin-columns"><form id="word-form" class="panel"><h2>维护词语</h2><input type="hidden" name="id"><label for="word">词语</label><input id="word" name="word" maxlength="160" required><div class="form-row"><div><label for="word-kind">规则</label><select id="word-kind" name="kind"><option value="BLOCK">阻断词</option><option value="ALLOW">白名单</option></select></div><div><label for="word-category">分类</label><input id="word-category" name="category" maxlength="64" required value="通用"></div></div><label class="checkbox"><input type="checkbox" name="enabled" checked> 启用规则</label><div class="actions"><button type="button" id="reset-word" class="secondary">重置</button><button class="primary">保存并生效</button></div></form>
+      <form id="check-form" class="panel"><h2>试检测一段文字</h2><label for="check-text">待检测内容</label><textarea id="check-text" name="text" rows="5" required placeholder="输入文字，查看词库是否命中"></textarea><button class="secondary">检测</button><p id="check-result" role="status" class="muted"></p></form></div>
+      <div class="panel"><div class="section-title compact"><h2>词库规则</h2><label><span class="sr-only">筛选词语或分类</span><input id="word-filter" placeholder="筛选词语或分类"></label></div><div class="table-scroll"><table><thead><tr><th>词语</th><th>规则 / 分类</th><th>状态</th><th>操作</th></tr></thead><tbody id="word-list"></tbody></table></div></div>
+      <div class="panel"><h2>最近的索引同步任务</h2><p class="muted">记录内容变更的处理状态。</p><div class="table-scroll"><table><thead><tr><th>任务</th><th>笔记</th><th>状态</th><th>尝试次数</th></tr></thead><tbody id="task-list"></tbody></table></div></div>
+    </section>
+    <footer>拾记 · LET THE LITTLE THINGS BE BIG.</footer>
+  </main>
+  <dialog id="login-dialog"><button class="close" data-close="login-dialog" aria-label="关闭登录">×</button><span class="eyebrow">WELCOME TO YOUR NOTEBOOK</span><h2>欢迎回来。</h2><p class="muted">登录后，继续记录你的日常。</p><form id="login-form"><label for="username">账号</label><input id="username" name="username" autocomplete="username" required placeholder="alice / bob / admin"><label for="password">密码</label><input id="password" name="password" type="password" autocomplete="current-password" required><button class="primary wide">登录</button><p id="login-error" role="alert" class="error"></p></form></dialog>
+  <dialog id="detail-dialog" class="detail-dialog"><button class="close" data-close="detail-dialog" aria-label="关闭笔记">×</button><article id="note-detail"></article><section id="comment-section"><h3>聊聊这一刻</h3><p id="reply-hint" class="muted"></p><form id="comment-form"><label class="sr-only" for="comment-text">评论内容</label><textarea id="comment-text" name="content" maxlength="4000" rows="3" required placeholder="分享你的想法…"></textarea><div class="actions"><button type="button" id="cancel-reply" class="secondary">取消回复</button><button class="primary">发表评论</button></div></form><div id="comment-list"></div><button id="more-comments" class="secondary" hidden>加载更多评论</button></section></dialog>
+</body>
+</html>

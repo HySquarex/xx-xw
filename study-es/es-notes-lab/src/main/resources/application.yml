@@ -1,0 +1,28 @@
+server:
+  port: ${SERVER_PORT:9202}
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+spring:
+  application:
+    name: es-notes-lab
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/es_notes_lab?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+  jackson:
+    time-zone: UTC
+    deserialization:
+      fail-on-unknown-properties: true
+app:
+  demo-password: ${DEMO_PASSWORD:123}
+logging:
+  level:
+    com.study.esnotes: INFO
+
