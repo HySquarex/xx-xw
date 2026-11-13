@@ -51,9 +51,6 @@ public class DemoDataInitializer implements ApplicationRunner {
      */
     @Override
     public void run(ApplicationArguments args) {
-        if (demoPassword.length() < 8) {
-            throw new IllegalStateException("DEMO_PASSWORD 至少需要 8 个字符");
-        }
         boolean firstRun = jdbc.sql("SELECT COUNT(*) FROM app_user").query(Long.class).single() == 0;
         var accounts = Map.of("admin", List.of("词库管理员", "ADMIN"),
                 "alice", List.of("山野记录员", "USER"), "bob", List.of("城市漫游者", "USER"));

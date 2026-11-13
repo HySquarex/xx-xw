@@ -9,9 +9,9 @@ spring:
   application:
     name: es-notes-lab
   datasource:
-    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:13316}/es_notes_lab?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
-    username: ${MYSQL_USER:notes}
-    password: ${MYSQL_PASSWORD}
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/es_notes_lab?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
   sql:
     init:
       mode: always
@@ -21,7 +21,8 @@ spring:
     deserialization:
       fail-on-unknown-properties: true
 app:
-  demo-password: ${DEMO_PASSWORD}
+  demo-password: ${DEMO_PASSWORD:123}
 logging:
   level:
     com.study.esnotes: INFO
+
