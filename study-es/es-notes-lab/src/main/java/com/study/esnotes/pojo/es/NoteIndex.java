@@ -25,7 +25,7 @@ public record NoteIndex(@JsonProperty (value = "note_id")long noteId,
 
     public static NoteIndex fromNote(Note note,String authorName){
         if (Objects.nonNull(note)) {
-            new NoteIndex(note.id(),
+            return new NoteIndex(note.id(),
                           note.authorId(),
                         authorName,
                           note.title(),

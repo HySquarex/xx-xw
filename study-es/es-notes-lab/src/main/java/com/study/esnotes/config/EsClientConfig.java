@@ -3,6 +3,10 @@ package com.study.esnotes.config;
 
 import co.elastic.clients.json.JsonpUtils;
 import co.elastic.clients.transport.TransportUtils;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
+import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.HttpHost;
 import org.apache.http.auth.AuthScope;
@@ -31,6 +35,8 @@ import javax.net.ssl.SSLContext;
 import java.security.KeyManagementException;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 @Slf4j
 @Configuration
@@ -65,9 +71,27 @@ public class EsClientConfig implements ApplicationRunner,ApplicationContextAware
                             .setDefaultCredentialsProvider(credentials))
                     .build();
 
-        // 创建序列化类
-        ObjectMapper objectMapper = new ObjectMapper();
-        JacksonJsonpMapper jacksonJsonpMapper = new JacksonJsonpMapper(objectMapper);
+
+        // i创建时间格式化器，添加jackson 对时间的支持
+        DateTimeFormatter formatter =
+                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+        JavaTimeModule timeModule = new JavaTimeModule();
+        timeModule.addSerializer(
+                LocalDateTime.class, new LocalDateTimeSerializer(formatter));
+        timeModule.addDeserializer(
+                LocalDateTime.class, new LocalDateTimeDeserializer(formatter));
+
+        // 配置json序列化器
+        ObjectMapper esObjectMapper = new ObjectMapper()
+                .registerModule(timeModule)
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
+        JacksonJsonpMapper jacksonJsonpMapper =
+                new JacksonJsonpMapper(esObjectMapper);
+
+
+
 
         // 创建传输层
         ElasticsearchTransport elasticsearchTransport = new RestClientTransport(restClient,jacksonJsonpMapper);
