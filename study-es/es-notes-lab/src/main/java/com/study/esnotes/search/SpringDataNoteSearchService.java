@@ -8,18 +8,21 @@ import com.study.esnotes.pojo.es.NoteDocument;
 import java.io.IOException;
 import java.util.List;
 
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.elasticsearch.client.elc.ElasticsearchClients;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
-import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
-import org.springframework.data.elasticsearch.core.SearchHit;
-import org.springframework.data.elasticsearch.core.SearchHits;
-import org.springframework.data.elasticsearch.core.TotalHitsRelation;
+import org.springframework.data.elasticsearch.core.*;
+import org.springframework.data.elasticsearch.core.index.AliasAction;
+import org.springframework.data.elasticsearch.core.index.AliasActionParameters;
+import org.springframework.data.elasticsearch.core.index.AliasActions;
 import org.springframework.data.elasticsearch.core.mapping.IndexCoordinates;
 import org.springframework.data.elasticsearch.core.query.HighlightQuery;
+import org.springframework.data.elasticsearch.core.query.UpdateQuery;
 import org.springframework.data.elasticsearch.core.query.highlight.Highlight;
 import org.springframework.data.elasticsearch.core.query.highlight.HighlightField;
 import org.springframework.data.elasticsearch.core.query.highlight.HighlightParameters;
@@ -28,19 +31,46 @@ import org.springframework.util.StringUtils;
 
 @Slf4j
 @Service
+@AllArgsConstructor
 public class SpringDataNoteSearchService implements NoteSearch {
     private final ElasticsearchOperations operations;
 
 
-    /**
-     * 创建 Spring Data 搜索实现，复用已有客户端对应的模板。
-     *
-     * @param operations Spring Data Elasticsearch 操作入口
-     */
-    public SpringDataNoteSearchService(ElasticsearchOperations operations) {
-        this.operations = operations;
+
+
+
+
+    @Override
+    public void initializeIndex() throws IOException {
+        // 这里可以通过spring data 自动创建，也可以手动创建
+        // 直接文档实体创建索引，前提是实体上要加上对应的注解
+        IndexOperations indexOperations = operations.indexOps(NoteDocument.class);
+        // 创建索引
+        boolean b = indexOperations.create();
+
+        // 索引操作参数，配置什么索引别名，什么索引名称
+        AliasActionParameters aliasActionParameters = AliasActionParameters.builder().withAliases("note").withIndices(EsIndexConstant.NOTE_INDEX).build();
+        // 索引别名操作，删除/移除，这里针对的索引操作别名，相当于为索引增加或者删除别名，还可以为别名删除索引使用RemoveIndex方法
+        AliasAction.Add aliasAction = new AliasAction.Add(aliasActionParameters);
+        indexOperations.alias(new AliasActions(aliasAction));
+    }
+
+    @Override
+    public void upsert(NoteDocument document) throws IOException {
+        // 部分更新切要求有_id对应的字段，没有upsert语义
+       // operations.update(document,IndexCoordinates.of(EsIndexConstant.NOTE_INDEX));
+        UpdateQuery updateQuery = UpdateQuery.builder(String.valueOf(document.noteId()))
+                .withDocAsUpsert(true)
+                .withDocument(document).build();
+        operations.update(updateQuery)
+    }
+
+
+    @Override
+    public void delete(String noteId) throws IOException {
 
     }
+
 
     /**
      * 使用 Spring Data 模板执行全文查询、发布状态过滤、分页和高亮。
