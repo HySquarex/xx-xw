@@ -1,51 +1,39 @@
 package com.study.esnotes.note;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.study.esnotes.auth.CurrentUser;
 import com.study.esnotes.common.ApiException;
 import com.study.esnotes.common.PageResult;
+import com.study.esnotes.mapper.NoteMapper;
+import com.study.esnotes.pojo.entity.NoteEntity;
 import com.study.esnotes.search.SyncTaskService;
 import com.study.esnotes.sensitive.SensitiveService;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NoteService {
     private static final Logger log = LoggerFactory.getLogger(NoteService.class);
-    private static final String SELECT = "SELECT n.*,u.nickname AS author_name FROM note n JOIN app_user u ON n.author_id=u.id ";
-    private final JdbcClient jdbc;
-    private final JdbcTemplate template;
-    private final ObjectMapper json;
+    private final NoteMapper mapper;
     private final SensitiveService sensitive;
     private final SyncTaskService tasks;
 
     /**
      * 创建笔记服务。
      *
-     * @param jdbc 查询客户端
-     * @param template 数据写入模板
-     * @param json 标签序列化器
+     * @param mapper 笔记数据访问
      * @param sensitive 敏感词检查
      * @param tasks 同步任务服务
      */
-    public NoteService(JdbcClient jdbc, JdbcTemplate template, ObjectMapper json, SensitiveService sensitive, SyncTaskService tasks) {
-        this.jdbc = jdbc;
-        this.template = template;
-        this.json = json;
+    public NoteService(NoteMapper mapper, SensitiveService sensitive, SyncTaskService tasks) {
+        this.mapper = mapper;
         this.sensitive = sensitive;
         this.tasks = tasks;
     }
@@ -59,14 +47,20 @@ public class NoteService {
      */
     @Transactional
     public Note create(CurrentUser actor, NoteInput input) {
-        Timestamp now = Timestamp.from(Instant.now());
-        var values = new MapSqlParameterSource().addValue("author_id", actor.id()).addValue("title", input.title())
-                .addValue("content", input.content()).addValue("category", input.category()).addValue("tags", writeTags(input.tags()))
-                .addValue("cover_url", input.coverUrl()).addValue("status", "DRAFT").addValue("comment_count", 0)
-                .addValue("created_at", now).addValue("updated_at", now);
-        long id = new SimpleJdbcInsert(template).withTableName("note").usingGeneratedKeyColumns("id")
-                .usingColumns("author_id", "title", "content", "category", "tags", "cover_url", "status", "comment_count", "created_at", "updated_at")
-                .executeAndReturnKey(values).longValue();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        NoteEntity entity = new NoteEntity();
+        entity.setAuthorId(actor.id());
+        entity.setTitle(input.title());
+        entity.setContent(input.content());
+        entity.setCategory(input.category());
+        entity.setTags(input.tags());
+        entity.setCoverUrl(input.coverUrl());
+        entity.setStatus("DRAFT");
+        entity.setCommentCount(0);
+        entity.setCreatedAt(now);
+        entity.setUpdatedAt(now);
+        mapper.insert(entity);
+        long id = entity.getId();
         log.info("草稿已保存 noteId={} authorId={}", id, actor.id());
         return find(id, false);
     }
@@ -85,10 +79,15 @@ public class NoteService {
         if (existing.status().equals("PUBLISHED")) {
             requirePublishable(input.title(), input.content(), input.category(), input.tags());
         }
-        jdbc.sql("UPDATE note SET title=:title,content=:content,category=:category,tags=:tags,cover_url=:cover,updated_at=:now WHERE id=:id")
-                .param("title", input.title()).param("content", input.content()).param("category", input.category())
-                .param("tags", writeTags(input.tags())).param("cover", input.coverUrl())
-                .param("now", Timestamp.from(Instant.now())).param("id", id).update();
+        NoteEntity entity = new NoteEntity();
+        entity.setId(id);
+        entity.setTitle(input.title());
+        entity.setContent(input.content());
+        entity.setCategory(input.category());
+        entity.setTags(input.tags());
+        entity.setCoverUrl(input.coverUrl());
+        entity.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
+        mapper.updateById(entity);
         if (existing.status().equals("PUBLISHED")) {
             tasks.enqueue(id);
         }
@@ -110,8 +109,10 @@ public class NoteService {
             return note;
         }
         requirePublishable(note.title(), note.content(), note.category(), note.tags());
-        jdbc.sql("UPDATE note SET status='PUBLISHED',published_at=:now,updated_at=:now WHERE id=:id")
-                .param("now", Timestamp.from(Instant.now())).param("id", id).update();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        mapper.update(Wrappers.<NoteEntity>lambdaUpdate().eq(NoteEntity::getId, id)
+                .set(NoteEntity::getStatus, "PUBLISHED").set(NoteEntity::getPublishedAt, now)
+                .set(NoteEntity::getUpdatedAt, now));
         tasks.enqueue(id);
         log.info("笔记已发布并记录待同步任务 noteId={}", id);
         return find(id, false);
@@ -126,8 +127,9 @@ public class NoteService {
     @Transactional
     public void delete(long id, CurrentUser actor) {
         owned(id, actor);
-        jdbc.sql("UPDATE note SET status='DELETED',updated_at=:now WHERE id=:id")
-                .param("now", Timestamp.from(Instant.now())).param("id", id).update();
+        mapper.update(Wrappers.<NoteEntity>lambdaUpdate().eq(NoteEntity::getId, id)
+                .set(NoteEntity::getStatus, "DELETED")
+                .set(NoteEntity::getUpdatedAt, LocalDateTime.now(ZoneOffset.UTC)));
         tasks.enqueue(id);
         log.info("笔记已删除 noteId={}", id);
     }
@@ -156,18 +158,24 @@ public class NoteService {
      * @return 分页结果；此入口是数据库列表，不提供全文搜索
      */
     public PageResult<Note> list(Long authorId, int page, int size) {
-        String condition = "WHERE n.status='PUBLISHED'";
-        if (authorId != null) {
-            condition = "WHERE n.status<>'DELETED' AND n.author_id=:author";
-        }
-        var query = jdbc.sql(SELECT + condition + " ORDER BY n.created_at DESC,n.id DESC LIMIT :size OFFSET :offset")
-                .param("size", size).param("offset", (long) (page - 1) * size);
-        var count = jdbc.sql("SELECT COUNT(*) FROM note n " + condition);
-        if (authorId != null) {
-            query.param("author", authorId);
-            count.param("author", authorId);
-        }
-        return new PageResult<>(query.query(this::map).list(), count.query(Long.class).single(), page, size);
+        Page<NoteEntity> result = mapper.selectVisiblePage(new Page<>(page, size), authorId);
+        return new PageResult<>(result.getRecords().stream().map(this::map).toList(), result.getTotal(), page, size);
+    }
+
+    /**
+     * 为同步任务分页读取更新过的笔记，包含全部状态。
+     *
+     * @param updatedAt 更新时间下界
+     * @param page 从一开始的页码
+     * @param size 每页数量
+     * @return 按更新时间和 ID 排序的笔记
+     */
+    public List<Note> updatedSince(LocalDateTime updatedAt, int page, int size) {
+        log.info("查询同步笔记 updatedAt={} page={} size={}", updatedAt, page, size);
+        Page<NoteEntity> result = mapper.selectUpdatedPage(new Page<>(page, size, false), updatedAt);
+        List<Note> records = result.getRecords().stream().map(this::map).toList();
+        log.info("同步笔记查询完成 count={}", records.size());
+        return records;
     }
 
     /**
@@ -191,8 +199,9 @@ public class NoteService {
      * @param delta 评论数量变化
      */
     public void changeCommentCount(long id, int delta) {
-        jdbc.sql("UPDATE note SET comment_count=comment_count+:delta,updated_at=:now WHERE id=:id")
-                .param("delta", delta).param("now", Timestamp.from(Instant.now())).param("id", id).update();
+        mapper.update(Wrappers.<NoteEntity>lambdaUpdate().eq(NoteEntity::getId, id)
+                .setSql("comment_count = comment_count + {0}", delta)
+                .set(NoteEntity::getUpdatedAt, LocalDateTime.now(ZoneOffset.UTC)));
         tasks.enqueue(id);
     }
 
@@ -219,47 +228,23 @@ public class NoteService {
      * @return 笔记数据
      */
     private Note find(long id, boolean lock) {
-        String sql = SELECT + "WHERE n.id=:id AND n.status<>'DELETED'";
-        if (lock) {
-            sql += " FOR UPDATE";
+        NoteEntity entity = mapper.selectDetail(id, lock);
+        if (entity == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "笔记不存在", null);
         }
-        return jdbc.sql(sql).param("id", id).query(this::map).optional()
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "笔记不存在", null));
+        return map(entity);
     }
 
     /**
-     * 映射数据库记录。
+     * 将持久化实体转换为接口笔记对象。
      *
-     * @param rs 数据记录
-     * @param row 当前行号
+     * @param entity 笔记实体，包含作者昵称和已解析标签
      * @return 笔记对象
-     * @throws SQLException 读取失败
      */
-    private Note map(ResultSet rs, int row) throws SQLException {
-        Timestamp published = rs.getTimestamp("published_at");
-        try {
-            return new Note(rs.getLong("id"), rs.getLong("author_id"), rs.getString("author_name"),
-                    rs.getString("title"), rs.getString("content"), rs.getString("category"),
-                    json.readValue(rs.getString("tags"), new TypeReference<List<String>>() { }), rs.getString("cover_url"),
-                    rs.getString("status"), rs.getInt("comment_count"), published == null ? null : published.toInstant(),
-                    rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant());
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("笔记标签数据无法解析", exception);
-        }
-    }
-
-    /**
-     * 序列化标签供数据库保存。
-     *
-     * @param tags 标签
-     * @return JSON 数组
-     */
-    private String writeTags(List<String> tags) {
-        try {
-            return json.writeValueAsString(tags);
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("标签序列化失败", exception);
-        }
+    private Note map(NoteEntity entity) {
+        return new Note(entity.getId(), entity.getAuthorId(), entity.getAuthorName(), entity.getTitle(),
+                entity.getContent(), entity.getCategory(), entity.getTags(), entity.getCoverUrl(), entity.getStatus(),
+                entity.getCommentCount(), entity.getPublishedAt(), entity.getCreatedAt(), entity.getUpdatedAt());
     }
 
     /**

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.study.esnotes.mapper.CommentMapper">
+    <resultMap id="comment" type="com.study.esnotes.pojo.entity.CommentEntity" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+    <sql id="withAuthor">
+        SELECT c.*, u.nickname AS author_name FROM note_comment c JOIN app_user u ON c.author_id = u.id
+    </sql>
+    <select id="selectFloorPage" resultMap="comment">
+        <include refid="withAuthor"/>
+        WHERE c.note_id = #{noteId}
+        <choose>
+            <when test="rootId != null">AND c.root_id = #{rootId}</when>
+            <otherwise>AND c.root_id IS NULL</otherwise>
+        </choose>
+        ORDER BY c.id ASC
+    </select>
+    <select id="selectDetail" resultMap="comment">
+        <include refid="withAuthor"/>
+        WHERE c.id = #{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+</mapper>

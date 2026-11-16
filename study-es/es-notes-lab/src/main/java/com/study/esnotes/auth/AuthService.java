@@ -1,6 +1,8 @@
 package com.study.esnotes.auth;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.study.esnotes.mapper.AppUserMapper;
+import com.study.esnotes.pojo.entity.AppUserEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -10,15 +12,15 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class AuthService implements UserDetailsService {
-    private final JdbcClient jdbc;
+    private final AppUserMapper mapper;
 
     /**
      * 创建账号服务。
      *
-     * @param jdbc 数据库客户端
+     * @param mapper 账号数据访问
      */
-    public AuthService(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    public AuthService(AppUserMapper mapper) {
+        this.mapper = mapper;
     }
 
     /**
@@ -30,10 +32,13 @@ public class AuthService implements UserDetailsService {
      */
     @Override
     public UserDetails loadUserByUsername(String username) {
-        return jdbc.sql("SELECT username, password_hash, role FROM app_user WHERE username = :username")
-                .param("username", username).query((rs, row) -> User.withUsername(rs.getString("username"))
-                        .password(rs.getString("password_hash")).roles(rs.getString("role")).build())
-                .optional().orElseThrow(() -> new UsernameNotFoundException("账号不存在"));
+        AppUserEntity account = mapper.selectOne(Wrappers.<AppUserEntity>lambdaQuery()
+                .eq(AppUserEntity::getUsername, username));
+        if (account == null) {
+            throw new UsernameNotFoundException("账号不存在");
+        }
+        return User.withUsername(account.getUsername()).password(account.getPasswordHash())
+                .roles(account.getRole()).build();
     }
 
     /**
@@ -43,7 +48,11 @@ public class AuthService implements UserDetailsService {
      * @return 用户资料，不包含密码
      */
     public CurrentUser current(Authentication authentication) {
-        return jdbc.sql("SELECT id, username, nickname, role FROM app_user WHERE username = :username")
-                .param("username", authentication.getName()).query(CurrentUser.class).single();
+        AppUserEntity account = mapper.selectOne(Wrappers.<AppUserEntity>lambdaQuery()
+                .eq(AppUserEntity::getUsername, authentication.getName()));
+        if (account == null) {
+            throw new UsernameNotFoundException("账号不存在");
+        }
+        return new CurrentUser(account.getId(), account.getUsername(), account.getNickname(), account.getRole());
     }
 }

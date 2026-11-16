@@ -1,6 +1,5 @@
 package com.study.esnotes.pojo.es;
 
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -8,10 +7,6 @@ import java.util.Objects;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.study.esnotes.note.Note;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-
-@AllArgsConstructor
 public record NoteIndex(@JsonProperty (value = "note_id")long noteId,
                         @JsonProperty (value = "author_id")long authorId,
                         String authorName,
@@ -28,11 +23,11 @@ public record NoteIndex(@JsonProperty (value = "note_id")long noteId,
 
 
 
-    public static NoteIndex fromNote(Note note){
+    public static NoteIndex fromNote(Note note,String authorName){
         if (Objects.nonNull(note)) {
             new NoteIndex(note.id(),
                           note.authorId(),
-                          note.authorName(),
+                        authorName,
                           note.title(),
                           note.content(),
                           note.category(),

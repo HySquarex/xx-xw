@@ -7,30 +7,25 @@ import co.elastic.clients.elasticsearch.core.BulkResponse;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
-import co.elastic.clients.elasticsearch.core.bulk.UpdateOperation;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import jakarta.annotation.Resource;
-import lombok.CustomLog;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
-import org.springframework.cglib.core.CollectionUtils;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.core.simple.JdbcClient.MappedQuerySpec;
-import org.springframework.jdbc.core.simple.JdbcClient.ResultQuerySpec;
-import org.springframework.jdbc.core.simple.JdbcClient.ResultQuerySpec;
 
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.scheduling.annotation.Schedules;
 import org.springframework.stereotype.Component;
 
 import com.study.esnotes.constant.EsIndexConstant;
 import com.study.esnotes.note.Note;
+import com.study.esnotes.note.NoteService;
+import com.study.esnotes.mapper.AppUserMapper;
+import com.study.esnotes.pojo.entity.AppUserEntity;
 import com.study.esnotes.pojo.es.NoteIndex;
 
 /**
@@ -44,8 +39,17 @@ public class DataSyncSchedule {
     private ElasticsearchClient esClient;
 
     @Resource
-    private JdbcClient jdbcClient;
+    private NoteService notes;
 
+    @Resource
+    private AppUserMapper users;
+
+    /**
+     * 分页读取 MySQL 笔记并执行现有的 ES 同步练习。
+     *
+     * @throws ElasticsearchException ES 请求失败
+     * @throws IOException ES 通信失败
+     */
     @Scheduled(cron = "*/5 * * * * ?")
     public void syncTest() throws ElasticsearchException, IOException{
       log.info("数据同步任务开始执行");
@@ -57,21 +61,24 @@ public class DataSyncSchedule {
                                                                          ),NoteIndex.class);
 
       List<Hit<NoteIndex>> hits = search.hits().hits();
-      Hit<NoteIndex> hit = hits.get(0);
-      NoteIndex source = hit.source();
-      LocalDateTime updatedAt = source.updatedAt();
+      LocalDateTime updatedAt = LocalDateTime.now().plusYears(-100);
+      if (!hits.isEmpty()) {
+          Hit<NoteIndex> hit = hits.get(0);
+          NoteIndex source = hit.source();
+          if (source != null) {
+              updatedAt = source.updatedAt();
+          }
+      }
+
+
 
       int pageSize=1000;
       int pageNum=1;
-      int offset = pageSize*(pageNum-1);
-      String sql = "select * from t where updated_at>= :updatedAt limit :offset , "+pageSize;
       boolean hasNext = false;
+
       do{
-        MappedQuerySpec<Note> query = jdbcClient.sql(sql)
-          .param("updatedAt",updatedAt).param("offset",offset)
-          .query(Note.class);
-        var list = query.list();
-        hasNext = list !=null &&  list.size()>0;
+        List<Note> list = notes.updatedSince(updatedAt, pageNum, pageSize);
+        hasNext = !list.isEmpty();
         if (hasNext) {
           pageNum++;
           List<NoteIndex> noteIndexs = new ArrayList<>();
@@ -79,7 +86,13 @@ public class DataSyncSchedule {
 
           List<BulkOperation> operations = new ArrayList<>();
           list.forEach(note->{
-              NoteIndex fromNote = NoteIndex.fromNote(note);
+              long authorId = note.authorId();
+              AppUserEntity user = users.selectById(authorId);
+              String userName = "";
+              if (Objects.nonNull(user)) {
+                  userName = user.getUsername();
+              }
+              NoteIndex fromNote = NoteIndex.fromNote(note,userName);
               noteIndexs.add(fromNote);
               BulkOperation operation = BulkOperation.of(bo -> bo.update(o -> o.action(a -> a.docAsUpsert(true).doc(fromNote))));
               operations.add(operation);
@@ -89,11 +102,11 @@ public class DataSyncSchedule {
                     request.index(EsIndexConstant.NOTE_INDEX)
                             .operations(operations));
             boolean errors = bulkResponse.errors();
-            if (errors){
+            if (errors) {
                 throw new RuntimeException("mysql->es数据同步失败,原因："+bulkResponse.toString());
             }
 
-        }else{
+        } else {
           break;
         }
 

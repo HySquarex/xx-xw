@@ -48,7 +48,7 @@ bash scripts/run.sh
 
 ## 技术与范围
 
-Java 21、Spring Boot 3.5.9、MySQL 8.0、Spring JDBC、Spring Security、sensitive-word 0.29.5、原生 HTML/CSS/JavaScript。数据访问先使用 Spring 自带的 `JdbcClient`，避免第一步额外铺设 ORM 层；项目不依赖旧工程的共用 starter。
+Java 21、Spring Boot 3.5.9、MySQL 8.0、MyBatis-Plus 3.5.15、Spring Security、sensitive-word 0.29.5、原生 HTML/CSS/JavaScript。数据库增删改查使用 `BaseMapper` 和 Wrapper，联表及行锁查询使用 Mapper XML，分页由 MyBatis-Plus 插件处理。迁移说明见 [MyBatis-Plus 数据访问](docs/MYBATIS_PLUS.md)；项目不依赖旧工程的共用 starter。
 
 第一步没有引入 ES 客户端依赖、ES 配置或定时消费任务，因此启动笔记和词库功能只需 MySQL。ES 与 Kibana 环境、客户端、mapping、查询和同步将在练习中由你逐步接入。
 

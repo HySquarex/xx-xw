@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.study.esnotes.mapper.NoteMapper">
+    <resultMap id="note" type="com.study.esnotes.pojo.entity.NoteEntity" autoMapping="true">
+        <id column="id" property="id"/>
+        <result column="tags" property="tags" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+    </resultMap>
+    <sql id="withAuthor">
+        SELECT n.*, u.nickname AS author_name FROM note n JOIN app_user u ON n.author_id = u.id
+    </sql>
+    <select id="selectVisiblePage" resultMap="note">
+        <include refid="withAuthor"/>
+        <choose>
+            <when test="authorId != null">
+                WHERE n.status &lt;&gt; 'DELETED' AND n.author_id = #{authorId}
+            </when>
+            <otherwise>WHERE n.status = 'PUBLISHED'</otherwise>
+        </choose>
+        ORDER BY n.created_at DESC, n.id DESC
+    </select>
+    <select id="selectDetail" resultMap="note">
+        <include refid="withAuthor"/>
+        WHERE n.id = #{id} AND n.status &lt;&gt; 'DELETED'
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="selectUpdatedPage" resultMap="note">
+        <include refid="withAuthor"/>
+        WHERE n.updated_at &gt;= #{updatedAt}
+        ORDER BY n.updated_at ASC, n.id ASC
+    </select>
+</mapper>

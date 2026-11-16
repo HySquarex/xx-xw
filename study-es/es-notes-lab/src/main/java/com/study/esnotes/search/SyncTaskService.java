@@ -1,23 +1,24 @@
 package com.study.esnotes.search;
 
-import java.sql.Timestamp;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.study.esnotes.mapper.SearchSyncTaskMapper;
+import com.study.esnotes.pojo.entity.SearchSyncTaskEntity;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 @Service
 public class SyncTaskService {
-    private final JdbcClient jdbc;
+    private final SearchSyncTaskMapper mapper;
 
     /**
      * 创建同步任务服务。
      *
-     * @param jdbc 数据库客户端
+     * @param mapper 同步任务数据访问
      */
-    public SyncTaskService(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    public SyncTaskService(SearchSyncTaskMapper mapper) {
+        this.mapper = mapper;
     }
 
     /**
@@ -26,17 +27,22 @@ public class SyncTaskService {
      * @param noteId 笔记 ID
      */
     public void enqueue(long noteId) {
-        jdbc.sql("INSERT INTO search_sync_task(note_id,status,created_at) VALUES(:id,'PENDING',:now)")
-                .param("id", noteId).param("now", Timestamp.from(Instant.now())).update();
+        SearchSyncTaskEntity entity = new SearchSyncTaskEntity();
+        entity.setNoteId(noteId);
+        entity.setStatus("PENDING");
+        entity.setAttempts(0);
+        entity.setCreatedAt(Instant.now());
+        mapper.insert(entity);
     }
 
     /**
      * 查看最近的任务，供 ES 接入验收使用。
      *
-     * @return 最近一百条任务
+     * @return 最近一百条任务，保留接口约定的下划线字段名
      */
     public List<Map<String, Object>> recent() {
-        return jdbc.sql("SELECT id,note_id,status,attempts,last_error,created_at FROM search_sync_task ORDER BY id DESC LIMIT 100")
-                .query().listOfRows();
+        return mapper.selectMaps(Wrappers.<SearchSyncTaskEntity>query()
+                .select("id", "note_id", "status", "attempts", "last_error", "created_at")
+                .orderByDesc("id").last("LIMIT 100"));
     }
 }

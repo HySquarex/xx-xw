@@ -1,6 +1,10 @@
 package com.study.esnotes.comment;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.study.esnotes.mapper.CommentMapper;
+import com.study.esnotes.pojo.entity.CommentEntity;
 import com.study.esnotes.auth.CurrentUser;
 import com.study.esnotes.common.ApiException;
 import com.study.esnotes.common.PageResult;
@@ -8,40 +12,29 @@ import com.study.esnotes.note.NoteService;
 import com.study.esnotes.sensitive.SensitiveService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.core.simple.SimpleJdbcInsert;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CommentService {
     private static final Logger log = LoggerFactory.getLogger(CommentService.class);
-    private static final String SELECT = "SELECT c.*,u.nickname AS author_name FROM note_comment c JOIN app_user u ON c.author_id=u.id ";
-    private final JdbcClient jdbc;
-    private final JdbcTemplate template;
+    private final CommentMapper mapper;
     private final NoteService notes;
     private final SensitiveService sensitive;
 
     /**
      * 创建评论服务。
      *
-     * @param jdbc 数据查询客户端
-     * @param template 写入模板
+     * @param mapper 评论数据访问
      * @param notes 笔记服务
      * @param sensitive 内容检查服务
      */
-    public CommentService(JdbcClient jdbc, JdbcTemplate template, NoteService notes, SensitiveService sensitive) {
-        this.jdbc = jdbc;
-        this.template = template;
+    public CommentService(CommentMapper mapper, NoteService notes, SensitiveService sensitive) {
+        this.mapper = mapper;
         this.notes = notes;
         this.sensitive = sensitive;
     }
@@ -66,12 +59,16 @@ public class CommentService {
             }
             rootId = parent.rootId() == null ? parent.id() : parent.rootId();
         }
-        var values = new MapSqlParameterSource().addValue("note_id", noteId).addValue("author_id", actor.id())
-                .addValue("root_id", rootId).addValue("reply_to_comment_id", input.replyToCommentId())
-                .addValue("content", input.content()).addValue("deleted", false).addValue("created_at", Timestamp.from(Instant.now()));
-        long id = new SimpleJdbcInsert(template).withTableName("note_comment").usingGeneratedKeyColumns("id")
-                .usingColumns("note_id", "author_id", "root_id", "reply_to_comment_id", "content", "deleted", "created_at")
-                .executeAndReturnKey(values).longValue();
+        CommentEntity entity = new CommentEntity();
+        entity.setNoteId(noteId);
+        entity.setAuthorId(actor.id());
+        entity.setRootId(rootId);
+        entity.setReplyToCommentId(input.replyToCommentId());
+        entity.setContent(input.content());
+        entity.setDeleted(false);
+        entity.setCreatedAt(Instant.now());
+        mapper.insert(entity);
+        long id = entity.getId();
         notes.changeCommentCount(noteId, 1);
         log.info("评论已发表 id={} noteId={} rootId={}", id, noteId, rootId);
         return find(id, false);
@@ -88,22 +85,14 @@ public class CommentService {
      */
     public PageResult<Comment> list(long noteId, Long rootId, int page, int size) {
         var note = notes.visible(noteId, null);
-        String where = "WHERE c.note_id=:note AND c.root_id IS NULL";
         if (rootId != null) {
             Comment root = find(rootId, false);
             if (root.noteId() != note.id() || root.rootId() != null) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "评论楼层不正确", null);
             }
-            where = "WHERE c.note_id=:note AND c.root_id=:root";
         }
-        var query = jdbc.sql(SELECT + where + " ORDER BY c.id ASC LIMIT :size OFFSET :offset")
-                .param("note", noteId).param("size", size).param("offset", (long) (page - 1) * size);
-        var count = jdbc.sql("SELECT COUNT(*) FROM note_comment c " + where).param("note", noteId);
-        if (rootId != null) {
-            query.param("root", rootId);
-            count.param("root", rootId);
-        }
-        return new PageResult<>(query.query(this::map).list(), count.query(Long.class).single(), page, size);
+        Page<CommentEntity> result = mapper.selectFloorPage(new Page<>(page, size), noteId, rootId);
+        return new PageResult<>(result.getRecords().stream().map(this::map).toList(), result.getTotal(), page, size);
     }
 
     /**
@@ -136,7 +125,8 @@ public class CommentService {
         if (comment.deleted()) {
             return;
         }
-        jdbc.sql("UPDATE note_comment SET deleted=TRUE WHERE id=:id").param("id", id).update();
+        mapper.update(Wrappers.<CommentEntity>lambdaUpdate().eq(CommentEntity::getId, id)
+                .set(CommentEntity::getDeleted, true));
         notes.changeCommentCount(comment.noteId(), -1);
         log.info("评论已删除 id={} noteId={}", id, comment.noteId());
     }
@@ -149,27 +139,24 @@ public class CommentService {
      * @return 评论或删除占位
      */
     private Comment find(long id, boolean lock) {
-        String sql = SELECT + "WHERE c.id=:id";
-        if (lock) {
-            sql += " FOR UPDATE";
+        CommentEntity entity = mapper.selectDetail(id, lock);
+        if (entity == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "评论不存在", null);
         }
-        return jdbc.sql(sql).param("id", id).query(this::map).optional()
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "评论不存在", null));
+        return map(entity);
     }
 
     /**
      * 映射评论并隐藏已删除正文。
      *
-     * @param rs 数据记录
-     * @param row 行号
+     * @param entity 评论实体
      * @return 评论对象
-     * @throws SQLException 读取失败
      */
-    private Comment map(ResultSet rs, int row) throws SQLException {
-        boolean deleted = rs.getBoolean("deleted");
-        return new Comment(rs.getLong("id"), rs.getLong("note_id"), rs.getLong("author_id"), rs.getString("author_name"),
-                (Long) rs.getObject("root_id"), (Long) rs.getObject("reply_to_comment_id"),
-                deleted ? "此评论已删除" : rs.getString("content"), deleted, rs.getTimestamp("created_at").toInstant());
+    private Comment map(CommentEntity entity) {
+        boolean deleted = entity.getDeleted();
+        return new Comment(entity.getId(), entity.getNoteId(), entity.getAuthorId(), entity.getAuthorName(),
+                entity.getRootId(), entity.getReplyToCommentId(), deleted ? "此评论已删除" : entity.getContent(),
+                deleted, entity.getCreatedAt());
     }
 
     public record CommentInput(@NotBlank @Size(max = 4000) String content, Long replyToCommentId) {

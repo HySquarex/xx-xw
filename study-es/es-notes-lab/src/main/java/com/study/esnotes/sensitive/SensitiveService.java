@@ -1,28 +1,29 @@
 package com.study.esnotes.sensitive;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.github.houbb.sensitive.word.bs.SensitiveWordBs;
 import com.github.houbb.sensitive.word.support.result.WordResultHandlers;
 import com.study.esnotes.common.ApiException;
+import com.study.esnotes.mapper.SensitiveWordMapper;
+import com.study.esnotes.pojo.entity.SensitiveWordEntity;
 import jakarta.annotation.PostConstruct;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class SensitiveService {
     private static final Logger log = LoggerFactory.getLogger(SensitiveService.class);
-    private final JdbcClient jdbc;
+    private final SensitiveWordMapper mapper;
     private final TransactionTemplate transactions;
     // shortcut: 词库更新只对当前实例生效，部署多个实例时补充版本通知和加载确认。
     private volatile Snapshot snapshot;
@@ -30,11 +31,11 @@ public class SensitiveService {
     /**
      * 创建词库服务。
      *
-     * @param jdbc 数据库客户端
+     * @param mapper 词库数据访问
      * @param transactions 事务模板
      */
-    public SensitiveService(JdbcClient jdbc, TransactionTemplate transactions) {
-        this.jdbc = jdbc;
+    public SensitiveService(SensitiveWordMapper mapper, TransactionTemplate transactions) {
+        this.mapper = mapper;
         this.transactions = transactions;
     }
 
@@ -56,8 +57,9 @@ public class SensitiveService {
      * @return 全部词库规则
      */
     public List<Word> list() {
-        return jdbc.sql("SELECT id, word, kind, category, enabled FROM sensitive_word ORDER BY id DESC")
-                .query(Word.class).list();
+        return mapper.selectList(Wrappers.<SensitiveWordEntity>lambdaQuery().orderByDesc(SensitiveWordEntity::getId))
+                .stream().map(entity -> new Word(entity.getId(), entity.getWord(), entity.getKind(),
+                        entity.getCategory(), entity.getEnabled())).toList();
     }
 
     /**
@@ -69,14 +71,17 @@ public class SensitiveService {
      */
     public synchronized RuntimeState save(Long id, WordInput input) {
         Snapshot prepared = transactions.execute(status -> {
+            SensitiveWordEntity entity = new SensitiveWordEntity();
+            entity.setId(id);
+            entity.setWord(input.word().trim());
+            entity.setKind(input.kind());
+            entity.setCategory(input.category());
+            entity.setEnabled(input.enabled());
+            entity.setUpdatedAt(Instant.now());
             if (id == null) {
-                jdbc.sql("INSERT INTO sensitive_word(word,kind,category,enabled,updated_at) VALUES(:word,:kind,:category,:enabled,:now)")
-                        .param("word", input.word().trim()).param("kind", input.kind()).param("category", input.category())
-                        .param("enabled", input.enabled()).param("now", Timestamp.from(Instant.now())).update();
+                mapper.insert(entity);
             } else {
-                int changed = jdbc.sql("UPDATE sensitive_word SET word=:word,kind=:kind,category=:category,enabled=:enabled,updated_at=:now WHERE id=:id")
-                        .param("word", input.word().trim()).param("kind", input.kind()).param("category", input.category())
-                        .param("enabled", input.enabled()).param("now", Timestamp.from(Instant.now())).param("id", id).update();
+                int changed = mapper.updateById(entity);
                 if (changed == 0) {
                     throw new ApiException(HttpStatus.NOT_FOUND, "词语不存在", null);
                 }
@@ -96,7 +101,7 @@ public class SensitiveService {
      */
     public synchronized RuntimeState delete(long id) {
         Snapshot prepared = transactions.execute(status -> {
-            int changed = jdbc.sql("DELETE FROM sensitive_word WHERE id=:id").param("id", id).update();
+            int changed = mapper.deleteById(id);
             if (changed == 0) {
                 throw new ApiException(HttpStatus.NOT_FOUND, "词语不存在", null);
             }
