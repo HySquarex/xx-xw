@@ -1,5 +1,11 @@
 # 分步实施与分工
 
+## 2026-11-16：两套搜索实现共存
+
+新增 Spring Data Elasticsearch 搜索，与原生 Java 客户端实现共用 `NoteSearch` 契约。通过 `app.search.implementation` / `SEARCH_IMPLEMENTATION` 配置选择默认实现，原 `/api/search/notes` 请求和响应保持兼容。
+
+两套实现均支持公开状态过滤、关键词、分页、排序、高亮和 totalRelation。原生实现同步修正状态过滤、高亮标签、总数精度和页大小。复用现有客户端与索引，未更改同步调度及写入/删除练习。用法见 `SPRING_DATA_SEARCH.md`；8 项验证结果见 `VERIFICATION.md`。
+
 ## 2026-11-16：MyBatis-Plus 迁移
 
 数据库访问已由 JDBC 迁移到 MyBatis-Plus，包括笔记、评论、登录、词库、同步任务和演示初始化。你新增的同步定时任务也改为使用 Mapper 查询及分页；ES 客户端、索引和 Bulk 逻辑保持现状，继续由你实现。

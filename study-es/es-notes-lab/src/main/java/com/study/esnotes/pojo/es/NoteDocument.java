@@ -6,9 +6,14 @@ import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.study.esnotes.note.Note;
+import com.study.esnotes.constant.EsIndexConstant;
+import org.springframework.data.elasticsearch.annotations.Document;
+import org.springframework.data.elasticsearch.annotations.Field;
+import org.springframework.data.elasticsearch.annotations.FieldType;
 
-public record NoteDocument(@JsonProperty (value = "note_id")long noteId,
-                           @JsonProperty (value = "author_id")long authorId,
+@Document(indexName = EsIndexConstant.NOTE_INDEX, createIndex = false)
+public record NoteDocument(@Field("note_id") @JsonProperty (value = "note_id")long noteId,
+                           @Field("author_id") @JsonProperty (value = "author_id")long authorId,
                            String authorName,
                            String title,
                            String content,
@@ -17,8 +22,11 @@ public record NoteDocument(@JsonProperty (value = "note_id")long noteId,
                            String coverUrl,
                            String status,
                            int commentCount,
+                           @Field(type = FieldType.Date, format = {}, pattern = "uuuu-MM-dd HH:mm:ss")
                            LocalDateTime publishedAt,
+                           @Field(type = FieldType.Date, format = {}, pattern = "uuuu-MM-dd HH:mm:ss")
                            LocalDateTime createdAt,
+                           @Field(type = FieldType.Date, format = {}, pattern = "uuuu-MM-dd HH:mm:ss")
                            LocalDateTime updatedAt) {
 
 

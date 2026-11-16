@@ -21,6 +21,8 @@ spring:
     deserialization:
       fail-on-unknown-properties: true
 app:
+  search:
+    implementation: ${SEARCH_IMPLEMENTATION:native}
   demo-password: ${DEMO_PASSWORD:123}
 logging:
   level:

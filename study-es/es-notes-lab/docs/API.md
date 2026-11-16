@@ -71,7 +71,7 @@
 { "keyword": "杭州 徒步", "page": 1, "size": 12 }
 ```
 
-目标响应的 `data`：
+响应的 `data`：
 
 ```json
 {
@@ -91,6 +91,10 @@
 }
 ```
 
-当前固定返回 501，实际实现入口是 `NoteSearchService.search`。前端只允许无属性的 `<mark>` 标签，其余 HTML 全部转义。
+两套实现共用此接口和响应结构：`NoteSearchService` 使用原生 Java 客户端，`SpringDataNoteSearchService` 使用 Spring Data `ElasticsearchOperations`。在 `application.yml` 设置 `app.search.implementation`，或通过环境变量 `SEARCH_IMPLEMENTATION` 选择 `native`（默认）/`spring-data`，重启生效；不增加请求参数。
+
+两套实现都只匹配 `PUBLISHED` 文档。关键词检索现有索引的 `authorName`、`title`、`content`，空关键词返回全部已发布文档；按相关度降序、`note_id` 降序稳定排序。摘要使用原始正文，高亮数组与原文分开，缺少高亮时返回空数组。前端只允许无属性的 `<mark>` 标签，其余 HTML 全部转义，高亮器同时使用 HTML 编码。
+
+`total` 保持 long，`totalRelation` 保留 `eq`/`gte` 语义，`size` 始终是请求页大小。当前使用 from/size 分页，仍受 ES 结果窗口限制，尚未实现深分页。
 
 `GET /api/admin/search-sync/tasks` 返回最近 100 条真实任务。第一步只保存任务，不启动消费器，不把未执行的 ES 操作标记为成功。

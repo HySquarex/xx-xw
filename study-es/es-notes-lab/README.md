@@ -2,7 +2,7 @@
 
 这是旧 `es-project` 旁边的新项目。旧代码保持原样，新项目使用独立数据库 `es_notes_lab`，默认 HTTP 端口 `9202`。
 
-第一步提供真实可运行的笔记业务；涉及 Elasticsearch 的实现由你完成。当前没有创建、连接或修改任何 ES 索引。
+项目提供笔记业务，以及原生 Java 客户端与 Spring Data Elasticsearch 两套搜索实现。索引初始化、写入与同步练习继续保留在现有代码中，由你逐步完善。
 
 ## 当前已完成
 
@@ -16,9 +16,9 @@
 
 ## 留给你的 ES 练习
 
-从 [ES 第一课](docs/ES_LESSONS.md) 开始。`NoteSearchService` 中的 `TODO ES-01/02/03` 是明确的实现入口。
+学习路线见 [ES 第一课](docs/ES_LESSONS.md)。搜索已提供两套可对照的实现；`NoteSearchService` 中的索引初始化、写入和删除仍是你的练习入口。
 
-目前搜索接口返回 HTTP `501` 和“搜索功能尚未开放”，同步任务停留在 `PENDING`。首页“最新笔记”是数据库时间列表，不是假装完成的全文搜索。页面已按搜索响应契约接好结果、分页和安全高亮渲染。
+搜索接口 `POST /api/search/notes` 默认使用原生实现；设置 `SEARCH_IMPLEMENTATION=spring-data` 并重启即可切换到 Spring Data，详见 [两套搜索实现](docs/SPRING_DATA_SEARCH.md)。两套实现只检索已发布笔记，并支持分页与安全高亮。事务同步任务仍停留在 `PENDING`；首页“最新笔记”继续使用数据库时间列表。
 
 ## 启动
 
@@ -50,10 +50,11 @@ bash scripts/run.sh
 
 Java 21、Spring Boot 3.5.9、MySQL 8.0、MyBatis-Plus 3.5.15、Spring Security、sensitive-word 0.29.5、原生 HTML/CSS/JavaScript。数据库增删改查使用 `BaseMapper` 和 Wrapper，联表及行锁查询使用 Mapper XML，分页由 MyBatis-Plus 插件处理。迁移说明见 [MyBatis-Plus 数据访问](docs/MYBATIS_PLUS.md)；项目不依赖旧工程的共用 starter。
 
-第一步没有引入 ES 客户端依赖、ES 配置或定时消费任务，因此启动笔记和词库功能只需 MySQL。ES 与 Kibana 环境、客户端、mapping、查询和同步将在练习中由你逐步接入。
+项目已接入官方客户端与 Spring Data Elasticsearch 5.5.7，Spring Data 模板复用现有客户端。启动需要 MySQL 和 ES；连接、索引初始化与定时同步沿用现有配置。本次搜索接入没有重建索引或迁移已有数据。
 
 点赞收藏、筛选聚合、搜索建议、深分页、索引重建是后续步骤。历史敏感词回查、下架整改、私信和关注不属于当前范围。
 
+- [两套搜索实现与配置切换](docs/SPRING_DATA_SEARCH.md)
 - [接口说明](docs/API.md)
 - [ES 第一课与后续路线](docs/ES_LESSONS.md)
 - [当前进度和分工](docs/PROGRESS.md)

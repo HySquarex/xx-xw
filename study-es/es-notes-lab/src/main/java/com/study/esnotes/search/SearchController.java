@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -13,28 +14,37 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class SearchController {
-    private final NoteSearchService search;
+    private final NoteSearch search;
     private final SyncTaskService tasks;
 
     /**
      * 创建搜索与任务查看接口。
      *
-     * @param search 待完成的 ES 练习服务
+     * @param nativeSearch 原生客户端搜索实现
+     * @param springDataSearch Spring Data 搜索实现
      * @param tasks 事务任务服务
+     * @param implementation 配置选择的搜索实现：native 或 spring-data
      */
-    public SearchController(NoteSearchService search, SyncTaskService tasks) {
-        this.search = search;
+    public SearchController(NoteSearchService nativeSearch, SpringDataNoteSearchService springDataSearch,
+                            SyncTaskService tasks,
+                            @Value("${app.search.implementation:native}") String implementation) {
+        this.search = switch (implementation) {
+            case "native" -> nativeSearch;
+            case "spring-data" -> springDataSearch;
+            default -> throw new IllegalArgumentException("app.search.implementation 只支持 native 或 spring-data");
+        };
         this.tasks = tasks;
     }
 
     /**
-     * 调用学习者实现的搜索逻辑。
+     * 调用配置指定的搜索实现。
      *
      * @param input 搜索条件
      * @return 搜索分页
+     * @throws IOException 搜索请求或响应序列化失败
      */
     @PostMapping("/api/search/notes")
-    public ApiResponse<NoteSearchService.SearchPage> search(@Valid @RequestBody NoteSearchService.SearchInput input) throws IOException {
+    public ApiResponse<NoteSearch.SearchPage> search(@Valid @RequestBody NoteSearch.SearchInput input) throws IOException {
         return ApiResponse.ok(search.search(input));
     }
 

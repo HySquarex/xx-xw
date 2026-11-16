@@ -1,32 +1,31 @@
 package com.study.esnotes.search;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
-import co.elastic.clients.elasticsearch.core.*;
-import co.elastic.clients.elasticsearch.core.search.HighlightField;
-import co.elastic.clients.elasticsearch.core.search.Hit;
-import co.elastic.clients.elasticsearch.core.search.HitsMetadata;
-import co.elastic.clients.json.JsonData;
+import co.elastic.clients.elasticsearch._types.SortOrder;
+import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import co.elastic.clients.elasticsearch.core.DeleteRequest;
+import co.elastic.clients.elasticsearch.core.SearchRequest;
+import co.elastic.clients.elasticsearch.core.SearchResponse;
+import co.elastic.clients.elasticsearch.core.UpdateRequest;
+import co.elastic.clients.elasticsearch.core.search.HighlighterEncoder;
+import co.elastic.clients.json.JsonpUtils;
 import co.elastic.clients.util.ObjectBuilder;
 import com.study.esnotes.common.ApiException;
 import com.study.esnotes.constant.EsIndexConstant;
 import com.study.esnotes.pojo.es.NoteDocument;
 import com.study.esnotes.util.EsUtils;
 import jakarta.annotation.Resource;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Function;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 @Service
-public class NoteSearchService {
+public class NoteSearchService implements NoteSearch {
+    private static final Logger log = LoggerFactory.getLogger(NoteSearchService.class);
 
     @Resource
     private ElasticsearchClient esClient;
@@ -71,56 +70,38 @@ public class NoteSearchService {
     }
 
     /**
-     * 搜索公开笔记，由学习者完成 ES-03。
+     * 使用原生 Java 客户端搜索公开笔记。
      *
      * @param input 关键词和分页条件
      * @return 搜索结果，原文与高亮分开
-     * @throws ApiException 练习尚未实现
+     * @throws IOException ES 通信失败
      */
+    @Override
     public SearchPage search(SearchInput input) throws IOException {
-        // TODO ES-03：实现全文查询、公开状态过滤、排序、高亮及命中映射。
-        SearchResponse<NoteDocument> response = esClient.search(
-                SearchRequest.of(
-                        req -> req.index(EsIndexConstant.NOTE_INDEX)
-                                .size(input.size)
-                                .from(input.size * (input.page - 1))
-                                .query(
-                                        q -> q.multiMatch(mm -> mm.fields("author_name", "title", "content").query(input.keyword()))
-                                )
-                                .highlight(
-                                        h->h.fields("title",f->f)
-                                                .fields("content",f->f)
-                                                .preTags("<em>")
-                                                .postTags("</em>")
-                                        )
-                ), NoteDocument.class
-        );
-        int total = (int) response.hits().total().value();
-        List<Hit<NoteDocument>> list = response.hits().hits();
-        List<SearchHit> listHit = new ArrayList<>();
-        for (Hit<NoteDocument> noteDocumentHit : list) {
-
-            NoteDocument source = noteDocumentHit.source();
-            Map<String, List<String>> highlight = noteDocumentHit.highlight();
-
-            List<String> titleHighlights=highlight.get("title");
-            List<String> contentHighlights=highlight.get("content");
-
-            SearchHit searchHit = new SearchHit(String.valueOf(source.noteId()), source.title(), "", source.authorName(), source.tags(), titleHighlights, contentHighlights);
-           listHit.add(searchHit);
-
+        Query textQuery = Query.of(query -> query.matchAll(all -> all));
+        if (input.keyword() != null && !input.keyword().isBlank()) {
+            textQuery = Query.of(query -> query.multiMatch(match -> match
+                    .fields("authorName", "title", "content").query(input.keyword())));
         }
-        return new SearchPage(listHit,total,response.hits().total().relation().jsonValue(),input.page(),list.size());
-    }
-
-    public record SearchInput(String keyword, @Min(1) int page, @Min(1) @Max(100) int size) {
-    }
-
-
-    public record SearchHit(String noteId, String title, String summary, String authorName,
-                            List<String> tags, List<String> titleHighlights, List<String> contentHighlights) {
-    }
-
-    public record SearchPage(List<SearchHit> items, long total, String totalRelation, int page, int size) {
+        Query match = textQuery;
+        SearchRequest request = SearchRequest.of(builder -> builder.index(EsIndexConstant.NOTE_INDEX)
+                .size(input.size()).from((input.page() - 1) * input.size())
+                .query(query -> query.bool(bool -> bool.must(match)
+                        .filter(filter -> filter.term(term -> term.field("status").value("PUBLISHED")))))
+                .sort(sort -> sort.score(score -> score.order(SortOrder.Desc)))
+                .sort(sort -> sort.field(field -> field.field("note_id").order(SortOrder.Desc)))
+                .highlight(highlight -> highlight.fields("title", field -> field).fields("content", field -> field)
+                        .preTags("<mark>").postTags("</mark>").encoder(HighlighterEncoder.Html)));
+        log.info("原生 ES 搜索请求={}", JsonpUtils.toJsonString(request, esClient._jsonpMapper()));
+        SearchResponse<NoteDocument> response = esClient.search(request, NoteDocument.class);
+        log.info("原生 ES 搜索响应={}", JsonpUtils.toJsonString(response, esClient._jsonpMapper()));
+        List<SearchHit> items = response.hits().hits().stream().map(hit -> {
+            NoteDocument document = hit.source();
+            return new SearchHit(String.valueOf(document.noteId()), document.title(), document.content(),
+                    document.authorName(), document.tags(), hit.highlight().getOrDefault("title", List.of()),
+                    hit.highlight().getOrDefault("content", List.of()));
+        }).toList();
+        return new SearchPage(items, response.hits().total().value(), response.hits().total().relation().jsonValue(),
+                input.page(), input.size());
     }
 }
