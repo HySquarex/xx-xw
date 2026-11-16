@@ -7,25 +7,25 @@ import java.util.Objects;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.study.esnotes.note.Note;
 
-public record NoteIndex(@JsonProperty (value = "note_id")long noteId,
-                        @JsonProperty (value = "author_id")long authorId,
-                        String authorName,
-                        String title,
-                        String content,
-                        String category,
-                        List<String> tags,
-                        String coverUrl,
-                        String status,
-                        int commentCount,
-                        LocalDateTime publishedAt,
-                        LocalDateTime createdAt,
-                        LocalDateTime updatedAt) {
+public record NoteDocument(@JsonProperty (value = "note_id")long noteId,
+                           @JsonProperty (value = "author_id")long authorId,
+                           String authorName,
+                           String title,
+                           String content,
+                           String category,
+                           List<String> tags,
+                           String coverUrl,
+                           String status,
+                           int commentCount,
+                           LocalDateTime publishedAt,
+                           LocalDateTime createdAt,
+                           LocalDateTime updatedAt) {
 
 
 
-    public static NoteIndex fromNote(Note note,String authorName){
+    public static NoteDocument fromNote(Note note, String authorName){
         if (Objects.nonNull(note)) {
-            return new NoteIndex(note.id(),
+            return new NoteDocument(note.id(),
                           note.authorId(),
                         authorName,
                           note.title(),

@@ -35,4 +35,4 @@
 
 7 项临时集成测试在独立 MySQL 8.0 空库通过，详见 `VERIFICATION.md`。按约定删除临时测试源码，不保留测试容器。
 
-本次没有执行真实 ES 索引初始化、搜索或 Bulk。`NoteIndex.fromNote()` 当前仍返回 null，Bulk update 也尚未设置文档 `_id`；这些现有 ES 练习代码由你继续完成。
+本次没有执行真实 ES 索引初始化、搜索或 Bulk。`NoteDocument.fromNote()` 当前仍返回 null，Bulk update 也尚未设置文档 `_id`；这些现有 ES 练习代码由你继续完成。

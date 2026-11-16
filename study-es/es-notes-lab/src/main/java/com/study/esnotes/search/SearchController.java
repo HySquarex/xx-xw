@@ -2,6 +2,8 @@ package com.study.esnotes.search;
 
 import com.study.esnotes.common.ApiResponse;
 import jakarta.validation.Valid;
+
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,7 +34,7 @@ public class SearchController {
      * @return 搜索分页
      */
     @PostMapping("/api/search/notes")
-    public ApiResponse<NoteSearchService.SearchPage> search(@Valid @RequestBody NoteSearchService.SearchInput input) {
+    public ApiResponse<NoteSearchService.SearchPage> search(@Valid @RequestBody NoteSearchService.SearchInput input) throws IOException {
         return ApiResponse.ok(search.search(input));
     }
 

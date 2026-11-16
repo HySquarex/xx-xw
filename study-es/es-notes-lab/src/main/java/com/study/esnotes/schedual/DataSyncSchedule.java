@@ -26,7 +26,7 @@ import com.study.esnotes.note.Note;
 import com.study.esnotes.note.NoteService;
 import com.study.esnotes.mapper.AppUserMapper;
 import com.study.esnotes.pojo.entity.AppUserEntity;
-import com.study.esnotes.pojo.es.NoteIndex;
+import com.study.esnotes.pojo.es.NoteDocument;
 
 /**
  * 数据同步定时任务
@@ -53,18 +53,18 @@ public class DataSyncSchedule {
     @Scheduled(cron = "0 0 */1 * * ?")
     public void syncTest() throws ElasticsearchException, IOException{
       log.info("数据同步任务开始执行");
-      SearchResponse<NoteIndex> search = esClient.search(SearchRequest.of(request->request.index(EsIndexConstant.NOTE_INDEX)
+      SearchResponse<NoteDocument> search = esClient.search(SearchRequest.of(request->request.index(EsIndexConstant.NOTE_INDEX)
                                        .sort(sort->sort.field(field->field.field("updated_at")
                                                               .order(SortOrder.Desc)
                                          )
                                     ).size(1)
-                                                                         ),NoteIndex.class);
+                                                                         ), NoteDocument.class);
 
-      List<Hit<NoteIndex>> hits = search.hits().hits();
+      List<Hit<NoteDocument>> hits = search.hits().hits();
       LocalDateTime updatedAt = LocalDateTime.now().plusYears(-100);
       if (!hits.isEmpty()) {
-          Hit<NoteIndex> hit = hits.get(0);
-          NoteIndex source = hit.source();
+          Hit<NoteDocument> hit = hits.get(0);
+          NoteDocument source = hit.source();
           if (source != null) {
               updatedAt = source.updatedAt();
           }
@@ -81,7 +81,7 @@ public class DataSyncSchedule {
         hasNext = !list.isEmpty();
         if (hasNext) {
           pageNum++;
-          List<NoteIndex> noteIndexs = new ArrayList<>();
+          List<NoteDocument> noteIndexs = new ArrayList<>();
 
 
           List<BulkOperation> operations = new ArrayList<>();
@@ -92,7 +92,7 @@ public class DataSyncSchedule {
               if (Objects.nonNull(user)) {
                   userName = user.getUsername();
               }
-              NoteIndex fromNote = NoteIndex.fromNote(note,userName);
+              NoteDocument fromNote = NoteDocument.fromNote(note,userName);
               noteIndexs.add(fromNote);
               BulkOperation operation = BulkOperation.of(bo -> bo.update(o -> o.id(String.valueOf(fromNote.noteId())).action(a -> a.docAsUpsert(true).doc(fromNote))));
               operations.add(operation);
