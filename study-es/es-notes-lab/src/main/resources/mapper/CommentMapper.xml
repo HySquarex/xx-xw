@@ -21,4 +21,11 @@
         WHERE c.id = #{id}
         <if test="lock">FOR UPDATE</if>
     </select>
+    <select id="selectSyncComments" resultMap="comment">
+        <include refid="withAuthor"/> WHERE c.note_id = #{noteId} ORDER BY c.id
+    </select>
+    <select id="countPublishedComments" resultType="long">
+        SELECT COUNT(*) FROM note_comment c JOIN note n ON n.id = c.note_id
+        WHERE c.deleted = FALSE AND n.status = 'PUBLISHED'
+    </select>
 </mapper>

@@ -23,6 +23,9 @@ spring:
 app:
   search:
     implementation: ${SEARCH_IMPLEMENTATION:native}
+    # ES-10 完成并手动验收后再开启，避免把 TODO 或旧练习当作可靠同步。
+    sync-enabled: ${SEARCH_SYNC_ENABLED:false}
+    legacy-sync-enabled: ${SEARCH_LEGACY_SYNC_ENABLED:false}
   demo-password: ${DEMO_PASSWORD:123}
 logging:
   level:

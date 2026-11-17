@@ -28,4 +28,7 @@
         WHERE n.updated_at &gt;= #{updatedAt}
         ORDER BY n.updated_at ASC, n.id ASC
     </select>
+    <select id="selectSyncDetail" resultMap="note">
+        <include refid="withAuthor"/> WHERE n.id = #{id}
+    </select>
 </mapper>

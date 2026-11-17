@@ -22,14 +22,31 @@
   <main>
     <header class="topbar">
       <span class="eyebrow">A LITTLE EVERYDAY INSPIRATION</span>
-      <form id="search-form" class="search"><label class="sr-only" for="keyword">搜索笔记</label><input id="keyword" placeholder="搜索你的下一份灵感…"><button aria-label="搜索">⌕</button></form>
+      <form id="search-form" class="search"><label class="sr-only" for="keyword">搜索笔记</label><input id="keyword" autocomplete="off" aria-controls="suggestions" placeholder="搜索你的下一份灵感…"><button aria-label="搜索">⌕</button></form>
     </header>
+    <div id="suggestions" class="suggestions" aria-live="polite" hidden></div>
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
     <section id="feed-view">
       <div class="hero"><div><span class="eyebrow">每个平凡的日子，都值得被记录</span><h1>在日常里，<br>发现一点<span>不一样。</span></h1><p>山野的风，街角的咖啡，还有你想分享的小事。</p></div><div class="hero-art" aria-hidden="true"><span class="sun"></span><span class="hill back"></span><span class="hill front"></span><span class="art-caption">TAKE THE SLOW WAY HOME.</span></div></div>
       <div class="section-title"><div><span class="eyebrow">THE NOTEBOOK</span><h2 id="feed-title">最新笔记</h2></div><span id="feed-count" class="muted"></span></div>
+      <div id="search-tools" class="panel">
+        <div class="actions feed-tabs"><button id="latest-feed" class="secondary">最新笔记</button><button id="hot-feed" class="secondary">热门笔记</button><button id="show-trending" class="secondary">查看 24 小时热搜</button></div>
+        <div id="trending" class="tags" aria-live="polite"></div>
+        <form id="filter-form">
+          <div class="filter-grid">
+            <div><label for="filter-category">分类</label><input id="filter-category" placeholder="全部分类"></div>
+            <div><label for="filter-tags">标签，逗号分隔（全部满足）</label><input id="filter-tags" placeholder="徒步, 杭州"></div>
+            <div><label for="filter-sort">排序</label><select id="filter-sort"><option value="relevance">相关度</option><option value="newest">最新发布</option><option value="comments">评论最多</option><option value="hot">热度</option></select></div>
+            <div><label for="filter-from">发布起点（UTC，包含）</label><input id="filter-from" type="datetime-local" step="1"></div>
+            <div><label for="filter-to">发布终点（UTC，包含）</label><input id="filter-to" type="datetime-local" step="1"></div>
+          </div>
+          <div class="actions"><label class="checkbox"><input id="filter-facets" type="checkbox">显示分类和标签分布</label><label class="checkbox"><input id="cursor-mode" type="checkbox">连续浏览</label><button class="secondary">应用筛选</button></div>
+        </form>
+        <div id="facets" aria-live="polite"></div>
+      </div>
       <div id="note-grid" class="note-grid"></div>
-      <div class="pagination"><button id="previous" class="secondary">上一页</button><span id="page-info"></span><button id="next" class="secondary">下一页</button></div>
+      <div class="pagination" id="page-controls"><button id="previous" class="secondary">上一页</button><span id="page-info"></span><button id="next" class="secondary">下一页</button></div>
+      <button id="load-more-notes" class="secondary wide" hidden>加载更多笔记</button>
     </section>
     <section id="editor-view" hidden>
       <div class="section-title"><div><span class="eyebrow">MAKE A LITTLE MEMORY</span><h1>写下这一刻</h1></div><button id="new-draft" class="secondary">新建草稿</button></div>
@@ -48,11 +65,13 @@
       <div class="admin-columns"><form id="word-form" class="panel"><h2>维护词语</h2><input type="hidden" name="id"><label for="word">词语</label><input id="word" name="word" maxlength="160" required><div class="form-row"><div><label for="word-kind">规则</label><select id="word-kind" name="kind"><option value="BLOCK">阻断词</option><option value="ALLOW">白名单</option></select></div><div><label for="word-category">分类</label><input id="word-category" name="category" maxlength="64" required value="通用"></div></div><label class="checkbox"><input type="checkbox" name="enabled" checked> 启用规则</label><div class="actions"><button type="button" id="reset-word" class="secondary">重置</button><button class="primary">保存并生效</button></div></form>
       <form id="check-form" class="panel"><h2>试检测一段文字</h2><label for="check-text">待检测内容</label><textarea id="check-text" name="text" rows="5" required placeholder="输入文字，查看词库是否命中"></textarea><button class="secondary">检测</button><p id="check-result" role="status" class="muted"></p></form></div>
       <div class="panel"><div class="section-title compact"><h2>词库规则</h2><label><span class="sr-only">筛选词语或分类</span><input id="word-filter" placeholder="筛选词语或分类"></label></div><div class="table-scroll"><table><thead><tr><th>词语</th><th>规则 / 分类</th><th>状态</th><th>操作</th></tr></thead><tbody id="word-list"></tbody></table></div></div>
-      <div class="panel"><h2>最近的索引同步任务</h2><p class="muted">记录内容变更的处理状态。</p><div class="table-scroll"><table><thead><tr><th>任务</th><th>笔记</th><th>状态</th><th>尝试次数</th></tr></thead><tbody id="task-list"></tbody></table></div></div>
+      <div class="panel"><div class="section-title compact"><h2>最近的索引同步任务</h2><div><button id="refresh-tasks" class="secondary">刷新</button><button id="run-tasks" class="secondary">处理 20 条待同步任务</button></div></div><p id="task-result" class="muted" role="status">发布、编辑、评论和删除都会记录任务；失败任务可重试。</p><div class="table-scroll"><table><thead><tr><th>任务</th><th>笔记</th><th>状态</th><th>尝试次数</th><th>失败原因</th><th>操作</th></tr></thead><tbody id="task-list"></tbody></table></div></div>
+      <div class="panel"><h2>搜索统计</h2><form id="statistics-form"><div class="form-row"><div><label for="stats-from">UTC 起始日期（包含）</label><input id="stats-from" type="date" required></div><div><label for="stats-to">UTC 结束日期（不包含）</label><input id="stats-to" type="date" required></div></div><div class="actions"><button class="secondary">查询统计</button></div></form><div id="statistics" aria-live="polite" class="muted">选择时间窗口，查看实际搜索事件的统计。</div></div>
+      <div class="panel"><h2>索引重建</h2><p class="muted">先进入维护窗口，再依次创建、回填、核对和切换。维护期间笔记、评论只读，同步暂停。旧索引保留。恢复写入只解除维护状态，不会回滚别名。</p><label for="rebuild-version">新版本前缀</label><input id="rebuild-version" value="notes_v2" pattern="[a-z][a-z0-9_-]{0,79}" maxlength="80"><p id="rebuild-state" role="status" class="muted"></p><div id="rebuild-actions" class="actions wrap"><button data-rebuild="prepare" class="secondary">进入维护</button><button data-rebuild="create" class="secondary">创建版本</button><button data-rebuild="backfill" class="secondary">回填数据</button><button data-rebuild="verify" class="secondary">核对索引</button><button data-rebuild="switch" class="secondary">切换版本</button><button data-rebuild="resume" class="secondary">恢复写入</button></div></div>
     </section>
     <footer>拾记 · LET THE LITTLE THINGS BE BIG.</footer>
   </main>
   <dialog id="login-dialog"><button class="close" data-close="login-dialog" aria-label="关闭登录">×</button><span class="eyebrow">WELCOME TO YOUR NOTEBOOK</span><h2>欢迎回来。</h2><p class="muted">登录后，继续记录你的日常。</p><form id="login-form"><label for="username">账号</label><input id="username" name="username" autocomplete="username" required placeholder="alice / bob / admin"><label for="password">密码</label><input id="password" name="password" type="password" autocomplete="current-password" required><button class="primary wide">登录</button><p id="login-error" role="alert" class="error"></p></form></dialog>
-  <dialog id="detail-dialog" class="detail-dialog"><button class="close" data-close="detail-dialog" aria-label="关闭笔记">×</button><article id="note-detail"></article><section id="comment-section"><h3>聊聊这一刻</h3><p id="reply-hint" class="muted"></p><form id="comment-form"><label class="sr-only" for="comment-text">评论内容</label><textarea id="comment-text" name="content" maxlength="4000" rows="3" required placeholder="分享你的想法…"></textarea><div class="actions"><button type="button" id="cancel-reply" class="secondary">取消回复</button><button class="primary">发表评论</button></div></form><div id="comment-list"></div><button id="more-comments" class="secondary" hidden>加载更多评论</button></section></dialog>
+  <dialog id="detail-dialog" class="detail-dialog"><button class="close" data-close="detail-dialog" aria-label="关闭笔记">×</button><article id="note-detail"></article><section id="related-section"><h3>相关推荐</h3><div id="related-notes" class="related-notes" aria-live="polite"></div></section><section id="comment-section"><h3>聊聊这一刻</h3><p id="reply-hint" class="muted"></p><form id="comment-form"><label class="sr-only" for="comment-text">评论内容</label><textarea id="comment-text" name="content" maxlength="4000" rows="3" required placeholder="分享你的想法…"></textarea><div class="actions"><button type="button" id="cancel-reply" class="secondary">取消回复</button><button class="primary">发表评论</button></div></form><form id="comment-search-form" class="inline-search"><label class="sr-only" for="comment-keyword">搜索这篇笔记的评论</label><input id="comment-keyword" placeholder="搜索这篇笔记的评论" required><button class="secondary">搜索评论</button><button id="clear-comment-search" class="secondary" type="button">清空</button></form><div id="comment-search-results" aria-live="polite"></div><button id="more-comment-hits" class="secondary" hidden>更多搜索结果</button><div id="comment-list"></div><button id="more-comments" class="secondary" hidden>加载更多评论</button></section></dialog>
 </body>
 </html>

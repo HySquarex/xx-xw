@@ -5,7 +5,8 @@
  */
 const $ = (selector) => document.querySelector(selector);
 const state = { user: null, csrf: null, view: 'discover', page: 1, size: 12, search: false,
-  editingId: null, editingStatus: 'DRAFT', note: null, replyTo: null, commentPage: 1, words: [] };
+  editingId: null, editingStatus: 'DRAFT', note: null, replyTo: null, commentPage: 1, words: [], cursor: null, cursorQuery: null, cursorItems: [],
+  commentSearchPage: 1, commentSearchKeyword: '', suggestionVersion: 0 };
 
 /**
  * 转义文本，避免把用户输入解释为 HTML。
@@ -131,6 +132,7 @@ async function navigate(view) {
     $('#login-dialog').showModal();
     return;
   }
+  await releaseCursor();
   showView(view);
   if (view === 'admin') {
     await loadWords();
@@ -150,6 +152,8 @@ function showView(view) {
   state.page = 1;
   state.search = false;
   $('#notice').hidden = true;
+  $('#search-tools').hidden = view !== 'discover';
+  $('#suggestions').hidden = true;
   $('#feed-view').hidden = !['discover', 'mine'].includes(view);
   $('#editor-view').hidden = view !== 'editor';
   $('#admin-view').hidden = view !== 'admin';
@@ -162,13 +166,112 @@ function showView(view) {
  */
 async function loadFeed() {
   let page;
+  $('#load-more-notes').hidden = true;
+  $('#page-controls').hidden = false;
   if (state.search) {
-    page = await api('/api/search/notes', { method: 'POST', body: { keyword: $('#keyword').value, page: state.page, size: state.size } });
+    page = await api('/api/search/notes', { method: 'POST', body: searchInput(state.page) });
   } else {
+    $('#facets').innerHTML = '';
     const path = state.view === 'mine' ? '/api/me/notes' : '/api/notes';
     page = await api(`${path}?page=${state.page}&size=${state.size}`);
   }
   renderFeed(page);
+}
+
+/**
+ * 收集筛选条件；日期输入按页面标注的 UTC 解释。
+ * @param {number} page 页码
+ * @returns {object} 搜索请求
+ */
+function searchInput(page = 1) {
+  return { keyword: $('#keyword').value.trim(), page, size: state.size,
+    category: $('#filter-category').value.trim(),
+    tags: $('#filter-tags').value.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean),
+    publishedFrom: $('#filter-from').value || null, publishedTo: $('#filter-to').value || null,
+    sort: $('#filter-sort').value, facets: $('#filter-facets').checked };
+}
+
+/**
+ * 释放旧快照，失败时提示并由服务端到期清理。
+ * @returns {Promise<void>} 释放结果
+ */
+async function releaseCursor() {
+  if (state.cursor) {
+    try {
+      await api(`/api/search/notes/cursor/${encodeURIComponent(state.cursor)}`, { method: 'DELETE' });
+    } catch (error) {
+      notice(`旧搜索快照关闭失败：${error.message}`, true);
+    }
+  }
+  state.cursor = null;
+  state.cursorQuery = null;
+  state.cursorItems = [];
+}
+
+/**
+ * 应用当前搜索条件，连续浏览与页码浏览使用独立接口。
+ * @returns {Promise<void>} 搜索结果
+ */
+async function startSearch() {
+  await releaseCursor();
+  showView('discover');
+  state.search = true;
+  $('#note-grid').innerHTML = '';
+  $('#facets').innerHTML = '';
+  $('#feed-count').textContent = '';
+  $('#page-controls').hidden = true;
+  $('#load-more-notes').hidden = true;
+  $('#suggestions').hidden = true;
+  state.suggestionVersion += 1;
+  const url = new URL(location.href);
+  url.searchParams.set('keyword', $('#keyword').value);
+  history.replaceState(null, '', url);
+  if ($('#cursor-mode').checked) {
+    state.cursorQuery = searchInput();
+    await moreNotes();
+  } else {
+    await loadFeed();
+  }
+}
+
+/**
+ * 继续读取当前搜索快照。
+ * @returns {Promise<void>} 当前批结果
+ */
+async function moreNotes() {
+  const button = $('#load-more-notes');
+  button.disabled = true;
+  try {
+    const page = await api('/api/search/notes/cursor', { method: 'POST', body: { query: state.cursorQuery, cursor: state.cursor } });
+    state.cursor = page.nextCursor;
+    state.cursorItems.push(...page.items);
+    renderFeed({ items: state.cursorItems, total: state.cursorItems.length, facets: page.facets });
+    $('#feed-count').textContent = `已加载 ${state.cursorItems.length} 篇${page.hasMore ? '' : ' · 已到末尾'}`;
+    $('#page-controls').hidden = true;
+    button.hidden = !page.hasMore;
+  } catch (error) {
+    if (error.status === 410) {
+      button.hidden = true;
+    }
+    throw error;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/**
+ * 翻页失败时保留原页码。
+ * @param {number} delta 页码变化
+ * @returns {Promise<void>} 翻页结果
+ */
+async function changePage(delta) {
+  state.page += delta;
+  try {
+    await loadFeed();
+  } catch (error) {
+    state.page -= delta;
+    throw error;
+  }
 }
 
 /**
@@ -185,6 +288,7 @@ function renderFeed(page) {
     const cover = note.coverUrl ? `<img src="${escapeHtml(note.coverUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : escapeHtml(note.category ?? '日常');
     return `<button class="note-card" data-note="${escapeHtml(id)}"><div class="cover variant-${index % 3}">${cover}</div><div class="card-body"><h3>${title}</h3><div class="card-summary">${summary}</div><div class="tags">${note.tags.map((tag) => `<span class="tag"># ${escapeHtml(tag)}</span>`).join('')}</div><div class="card-meta"><span>◉ ${escapeHtml(note.authorName)}</span><span>${note.status === 'DRAFT' ? '草稿' : '♡ ' + (note.commentCount ?? '')}</span></div></div></button>`;
   }).join('') || '<div class="empty">这里还没有笔记。写下你的第一篇吧。</div>';
+  $('#facets').innerHTML = page.facets ? ['categories', 'tags'].map((kind) => `<p class="muted">${kind === 'categories' ? '分类' : '标签'}分布（当前全部条件）</p><div class="tags">${page.facets[kind].map((bucket) => `<button class="tag" data-facet="${kind}" data-key="${escapeHtml(bucket.key)}">${escapeHtml(bucket.key)} · ${bucket.count}</button>`).join('')}</div>`).join('') : '';
   $('#previous').disabled = state.page === 1;
   $('#next').disabled = state.page * state.size >= Number(page.total);
   $('#page-info').textContent = `第 ${state.page} 页`;
@@ -242,11 +346,17 @@ async function openNote(id) {
   $('#note-detail').innerHTML = `<span class="eyebrow">${escapeHtml(note.category)} / ${escapeHtml(note.status)}</span><h2 class="detail-title">${escapeHtml(note.title)}</h2><p class="muted">${escapeHtml(note.authorName)} · ${new Date(note.createdAt).toLocaleDateString()}</p>${note.coverUrl ? `<img class="detail-image" src="${escapeHtml(note.coverUrl)}" alt="笔记封面" referrerpolicy="no-referrer">` : ''}<div class="tags">${note.tags.map((tag) => `<span class="tag"># ${escapeHtml(tag)}</span>`).join('')}</div><div class="detail-content">${escapeHtml(note.content)}</div>${state.user?.id === note.authorId ? '<div class="actions"><button class="secondary" id="edit-note">编辑笔记</button><button class="secondary danger" id="delete-note">删除笔记</button></div>' : ''}`;
   $('#comment-section').hidden = note.status !== 'PUBLISHED';
   $('#comment-form').reset();
+  $('#comment-search-form').reset();
+  $('#comment-search-results').innerHTML = '';
+  $('#more-comment-hits').hidden = true;
   $('#reply-hint').textContent = state.user ? '' : '登录后即可发表评论。';
   if (note.status === 'PUBLISHED') {
     await loadComments();
   }
-  $('#detail-dialog').showModal();
+  if (!$('#detail-dialog').open) {
+    $('#detail-dialog').showModal();
+  }
+  await loadRelated(note.id);
 }
 
 /**
@@ -256,7 +366,7 @@ async function openNote(id) {
  * @returns {string} 评论 HTML
  */
 function commentHtml(comment, reply = false) {
-  return `<div class="comment ${reply ? 'reply' : ''}"><strong>${escapeHtml(comment.authorName)}</strong> <small>${new Date(comment.createdAt).toLocaleString()}</small><p>${escapeHtml(comment.content)}</p>${comment.deleted ? '' : `<button data-reply="${escapeHtml(comment.id)}">回复</button>`}${!reply ? `<button data-replies="${escapeHtml(comment.id)}" data-page="1">查看回复</button>` : ''}${!comment.deleted && state.user?.id === comment.authorId ? `<button class="danger" data-delete-comment="${escapeHtml(comment.id)}">删除</button>` : ''}<div id="replies-${escapeHtml(comment.id)}"></div></div>`;
+  return `<div id="comment-${escapeHtml(comment.id)}" tabindex="-1" class="comment ${reply ? 'reply' : ''}"><strong>${escapeHtml(comment.authorName)}</strong> <small>${new Date(comment.createdAt).toLocaleString()}</small><p>${escapeHtml(comment.content)}</p>${comment.deleted ? '' : `<button data-reply="${escapeHtml(comment.id)}">回复</button>`}${!reply ? `<button data-replies="${escapeHtml(comment.id)}" data-page="1">查看回复</button>` : ''}${!comment.deleted && state.user?.id === comment.authorId ? `<button class="danger" data-delete-comment="${escapeHtml(comment.id)}">删除</button>` : ''}<div id="replies-${escapeHtml(comment.id)}"></div></div>`;
 }
 
 /**
@@ -281,8 +391,8 @@ async function loadWords() {
   const runtime = await api('/api/admin/sensitive-words/runtime');
   $('#word-runtime').textContent = `已加载 ${runtime.count} 条启用规则 · 最近生效 ${new Date(runtime.loadedAt).toLocaleString()}`;
   renderWords();
-  const tasks = await api('/api/admin/search-sync/tasks');
-  $('#task-list').innerHTML = tasks.map((task) => `<tr><td>${escapeHtml(task.id)}</td><td>${escapeHtml(task.note_id)}</td><td>${escapeHtml(task.status)}</td><td>${escapeHtml(task.attempts)}</td></tr>`).join('') || '<tr><td colspan="4">暂无任务</td></tr>';
+  await loadTasks();
+  await loadMaintenance();
 }
 
 /**
@@ -325,18 +435,38 @@ $('#login-form').addEventListener('submit', (event) => {
 });
 $('#search-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  perform(async () => {
-    const page = await api('/api/search/notes', { method: 'POST', body: { keyword: $('#keyword').value, page: 1, size: state.size } });
-    showView('discover');
-    state.search = true;
-    const url = new URL(location.href);
-    url.searchParams.set('keyword', $('#keyword').value);
-    history.replaceState(null, '', url);
-    renderFeed(page);
-  });
+  perform(startSearch);
 });
-$('#previous').addEventListener('click', () => perform(async () => { state.page -= 1; await loadFeed(); }));
-$('#next').addEventListener('click', () => perform(async () => { state.page += 1; await loadFeed(); }));
+$('#filter-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  perform(startSearch);
+});
+$('#load-more-notes').addEventListener('click', () => perform(moreNotes));
+$('#latest-feed').addEventListener('click', () => perform(async () => {
+  $('#filter-form').reset();
+  $('#keyword').value = '';
+  await navigate('discover');
+}));
+$('#hot-feed').addEventListener('click', () => perform(async () => {
+  $('#keyword').value = '';
+  $('#filter-sort').value = 'hot';
+  await startSearch();
+}));
+$('#facets').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-facet]');
+  if (button) {
+    if (button.dataset.facet === 'categories') {
+      $('#filter-category').value = button.dataset.key;
+    } else {
+      const tags = new Set(searchInput().tags);
+      tags.add(button.dataset.key);
+      $('#filter-tags').value = [...tags].join(', ');
+    }
+    perform(startSearch);
+  }
+});
+$('#previous').addEventListener('click', () => perform(() => changePage(-1)));
+$('#next').addEventListener('click', () => perform(() => changePage(1)));
 $('#note-grid').addEventListener('click', (event) => {
   const card = event.target.closest('[data-note]');
   if (card) {
@@ -464,6 +594,218 @@ $('#check-form').addEventListener('submit', (event) => {
     $('#check-result').textContent = hits.length ? hits.map((hit) => `${hit.original} · 位置 ${hit.start}–${hit.end}`).join('；') : '未命中当前启用的阻断词。';
   });
 });
+
+/**
+ * 显示相关推荐，未开放时只影响当前模块。
+ * @param {string} noteId 当前笔记
+ * @returns {Promise<void>} 加载结果
+ */
+async function loadRelated(noteId) {
+  const container = $('#related-notes');
+  container.textContent = '正在读取相关推荐…';
+  try {
+    const items = await api(`/api/notes/${noteId}/related`);
+    if (state.note.id !== noteId) {
+      return;
+    }
+    container.innerHTML = items.map((item) => `<button class="secondary" data-related="${escapeHtml(item.noteId)}">${escapeHtml(item.title)}</button>`).join('') || '<p class="muted">暂无相关推荐</p>';
+  } catch (error) {
+    if (state.note.id === noteId) {
+      container.textContent = error.message;
+    }
+  }
+}
+
+/**
+ * 展示任务真实状态和可重试操作。
+ * @returns {Promise<void>} 刷新结果
+ */
+async function loadTasks() {
+  const tasks = await api('/api/admin/search-sync/tasks');
+  $('#task-list').innerHTML = tasks.map((task) => `<tr><td>${escapeHtml(task.id)}</td><td>${escapeHtml(task.note_id)}</td><td>${escapeHtml(task.status)}</td><td>${escapeHtml(task.attempts)}</td><td class="task-error">${escapeHtml(task.last_error)}</td><td>${task.status === 'FAILED' ? `<button data-retry-task="${escapeHtml(task.id)}">重试</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6">暂无任务</td></tr>';
+}
+
+/**
+ * 刷新维护阶段，只允许下一步或解除停写。
+ * @returns {Promise<void>} 状态加载结果
+ */
+async function loadMaintenance() {
+  const status = await api('/api/admin/search-indices/rebuild');
+  $('#rebuild-state').textContent = `阶段：${status.stage} · 版本：${status.targetVersion || '未指定'}${status.stage === 'IDLE' ? ' · 正常写入' : ' · 内容只读，同步已暂停'}`;
+  const previous = { prepare: 'IDLE', create: 'PREPARED', backfill: 'CREATED', verify: 'BACKFILLED', switch: 'VERIFIED' };
+  document.querySelectorAll('[data-rebuild]').forEach((button) => {
+    button.disabled = button.dataset.rebuild === 'resume' ? status.stage === 'IDLE' : previous[button.dataset.rebuild] !== status.stage;
+  });
+  $('#rebuild-version').disabled = status.stage !== 'IDLE';
+}
+
+/**
+ * 搜索评论，可追加下一页结果。
+ * @returns {Promise<void>} 命中列表
+ */
+async function searchComments() {
+  const result = await api(`/api/notes/${state.note.id}/comments/search?keyword=${encodeURIComponent(state.commentSearchKeyword)}&page=${state.commentSearchPage}&size=10`);
+  if (state.commentSearchPage === 1) {
+    $('#comment-search-results').innerHTML = `<p class="muted">${result.totalRelation === 'gte' ? '至少 ' : ''}${result.total} 条匹配评论</p>`;
+  }
+  $('#comment-search-results').insertAdjacentHTML('beforeend', result.items.map((item) => `<div class="comment"><strong>${escapeHtml(item.authorName)}</strong><p>${item.highlights.length ? item.highlights.map(highlight).join(' … ') : escapeHtml(item.content)}</p><button data-locate-comment="${escapeHtml(item.commentId)}">定位${item.rootId ? '回复' : '楼层'}</button></div>`).join(''));
+  $('#more-comment-hits').hidden = state.commentSearchPage * 10 >= result.total;
+}
+
+/**
+ * 从 MySQL 取得楼层和回复分页，展示最新评论正文。
+ * @param {string} id 评论 ID
+ * @returns {Promise<void>} 定位结果
+ */
+async function locateComment(id) {
+  const at = await api(`/api/notes/${state.note.id}/comments/${id}/location?size=10`);
+  state.commentPage = Number(at.rootPage);
+  $('#comment-list').innerHTML = '';
+  await loadComments();
+  if (at.replyPage > 0) {
+    const page = await api(`/api/comments/${at.rootId}/replies?page=${at.replyPage}&size=10`);
+    $(`#replies-${at.rootId}`).innerHTML = page.items.map((item) => commentHtml(item, true)).join('');
+    const button = $(`[data-replies="${at.rootId}"]`);
+    button.dataset.page = String(Number(at.replyPage) + 1);
+    button.disabled = at.replyPage * 10 >= page.total;
+    button.textContent = button.disabled ? '回复已全部加载' : '加载更多回复';
+  }
+  const target = $(`#comment-${id}`);
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.focus({ preventScroll: true });
+  }
+}
+
+let suggestionTimer;
+$('#keyword').addEventListener('input', () => {
+  clearTimeout(suggestionTimer);
+  const prefix = $('#keyword').value.trim();
+  const version = ++state.suggestionVersion;
+  $('#suggestions').hidden = !prefix;
+  $('#suggestions').textContent = '';
+  if (!prefix) {
+    return;
+  }
+  suggestionTimer = setTimeout(async () => {
+    try {
+      const items = await api(`/api/search/suggestions?prefix=${encodeURIComponent(prefix)}`);
+      if (version === state.suggestionVersion) {
+        $('#suggestions').innerHTML = items.map((title) => `<button class="secondary" data-suggestion="${escapeHtml(title)}">${escapeHtml(title)}</button>`).join('') || '暂无建议';
+      }
+    } catch (error) {
+      if (version === state.suggestionVersion) {
+        $('#suggestions').textContent = error.message;
+      }
+    }
+  }, 250);
+});
+$('#suggestions').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-suggestion]');
+  if (button) {
+    $('#keyword').value = button.dataset.suggestion;
+    perform(startSearch);
+  }
+});
+$('#show-trending').addEventListener('click', () => perform(async () => {
+  $('#trending').textContent = '';
+  try {
+    const items = await api('/api/search/trending');
+    $('#trending').innerHTML = items.map((item) => `<button class="tag" data-trending="${escapeHtml(item.keyword)}">${escapeHtml(item.keyword)} · ${item.searches}</button>`).join('') || '最近 24 小时暂无搜索记录';
+  } catch (error) {
+    $('#trending').textContent = error.message;
+  }
+}));
+$('#trending').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-trending]');
+  if (button) {
+    $('#keyword').value = button.dataset.trending;
+    perform(startSearch);
+  }
+});
+$('#related-notes').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-related]');
+  if (button) {
+    perform(() => openNote(button.dataset.related));
+  }
+});
+$('#comment-search-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  state.commentSearchKeyword = $('#comment-keyword').value.trim();
+  state.commentSearchPage = 1;
+  $('#comment-search-results').innerHTML = '';
+  $('#more-comment-hits').hidden = true;
+  if (state.commentSearchKeyword) {
+    perform(searchComments);
+  }
+});
+$('#more-comment-hits').addEventListener('click', () => perform(async () => {
+  state.commentSearchPage += 1;
+  await searchComments();
+}));
+$('#clear-comment-search').addEventListener('click', () => {
+  $('#comment-search-form').reset();
+  $('#comment-search-results').innerHTML = '';
+  $('#more-comment-hits').hidden = true;
+});
+$('#comment-search-results').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-locate-comment]');
+  if (button) {
+    perform(() => locateComment(button.dataset.locateComment));
+  }
+});
+$('#refresh-tasks').addEventListener('click', () => perform(loadTasks));
+$('#run-tasks').addEventListener('click', () => perform(async () => {
+  const result = await api('/api/admin/search-sync/run?size=20', { method: 'POST' });
+  $('#task-result').textContent = `本次成功 ${result.succeeded} 条，失败 ${result.failed} 条`;
+  await loadTasks();
+}));
+$('#task-list').addEventListener('click', (event) => perform(async () => {
+  const button = event.target.closest('[data-retry-task]');
+  if (button) {
+    await api(`/api/admin/search-sync/tasks/${button.dataset.retryTask}/retry`, { method: 'POST' });
+    await loadTasks();
+  }
+}));
+$('#statistics-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  perform(async () => {
+    const from = `${$('#stats-from').value}T00:00:00Z`;
+    const to = `${$('#stats-to').value}T00:00:00Z`;
+    $('#statistics').textContent = '';
+    try {
+      const result = await api(`/api/admin/search-statistics?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+      $('#statistics').innerHTML = `<p>搜索 ${result.searches} 次 · 零结果 ${result.zeroResults} 次 · 零结果率 ${(result.zeroResultRate * 100).toFixed(1)}% · 时区 ${escapeHtml(result.timezone)}</p><table><thead><tr><th>日期</th><th>搜索次数</th><th>零结果</th></tr></thead><tbody>${result.days.map((day) => `<tr><td>${escapeHtml(day.day)}</td><td>${day.searches}</td><td>${day.zeroResults}</td></tr>`).join('')}</tbody></table><p>常见无结果词：${result.noResultKeywords.map((item) => `${escapeHtml(item.keyword)}（${item.searches} 次）`).join('、') || '暂无'}</p>`;
+    } catch (error) {
+      $('#statistics').textContent = error.message;
+    }
+  });
+});
+$('#rebuild-actions').addEventListener('click', (event) => perform(async () => {
+  const button = event.target.closest('[data-rebuild]');
+  if (!button) {
+    return;
+  }
+  if (['prepare', 'resume', 'switch'].includes(button.dataset.rebuild)
+      && !confirm({ prepare: '进入维护后笔记和评论将暂停写入，继续吗？', resume: '只解除停写，不回滚别名。确认当前索引可用后恢复吗？', switch: '确认新索引核对通过，切换读写别名吗？' }[button.dataset.rebuild])) {
+    return;
+  }
+  button.disabled = true;
+  try {
+    await api('/api/admin/search-indices/rebuild', { method: 'POST', body: { action: button.dataset.rebuild, version: $('#rebuild-version').value } });
+  } finally {
+    await loadMaintenance();
+  }
+}));
+window.addEventListener('pagehide', () => {
+  if (state.cursor && state.csrf) {
+    fetch(`/api/search/notes/cursor/${encodeURIComponent(state.cursor)}`, { method: 'DELETE', keepalive: true,
+      credentials: 'same-origin', headers: { [state.csrf.headerName]: state.csrf.token } }).catch(() => {});
+  }
+});
+const utcDay = new Date().toISOString().slice(0, 10);
+$('#stats-to').value = utcDay;
+$('#stats-from').value = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
 
 await perform(async () => {
   await refreshCsrf();

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SearchController {
     private final NoteSearch search;
     private final SyncTaskService tasks;
+    private final SearchFeatureService features;
 
     /**
      * 创建搜索与任务查看接口。
@@ -23,10 +24,11 @@ public class SearchController {
      * @param nativeSearch 原生客户端搜索实现
      * @param springDataSearch Spring Data 搜索实现
      * @param tasks 事务任务服务
+     * @param features 搜索事件编排
      * @param implementation 配置选择的搜索实现：native 或 spring-data
      */
     public SearchController(NoteSearchService nativeSearch, SpringDataNoteSearchService springDataSearch,
-                            SyncTaskService tasks,
+                            SyncTaskService tasks, SearchFeatureService features,
                             @Value("${app.search.implementation:native}") String implementation) {
         this.search = switch (implementation) {
             case "native" -> nativeSearch;
@@ -34,6 +36,7 @@ public class SearchController {
             default -> throw new IllegalArgumentException("app.search.implementation 只支持 native 或 spring-data");
         };
         this.tasks = tasks;
+        this.features = features;
     }
 
     /**
@@ -45,7 +48,9 @@ public class SearchController {
      */
     @PostMapping("/api/search/notes")
     public ApiResponse<NoteSearch.SearchPage> search(@Valid @RequestBody NoteSearch.SearchInput input) throws IOException {
-        return ApiResponse.ok(search.search(input));
+        NoteSearch.SearchPage result = search.search(input);
+        features.record(input, result.total(), result.totalRelation());
+        return ApiResponse.ok(result);
     }
 
     /**

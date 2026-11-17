@@ -1,5 +1,13 @@
 # 分步实施与分工
 
+## 2026-11-17：进阶功能外围实现
+
+ES-04～ES-12 的页面、接口、参数/权限检查、数据库评论定位、搜索事件编排、同步状态/重试、游标上下文和维护窗口已接好。新增 ES 操作集中在 `search/EsPracticeService.java` 留 TODO；原生/模板的旧搜索保留，Spring Data 新条件明确拒绝而非忽略。
+
+新增维护状态表由启动脚本自动建表初始化，原业务表和本地数据保留；本次未连接真实 MySQL/ES。新旧自动同步默认关闭，旧同步练习保留为独立开关。修正原 Spring Data 搜索页码从 1 到 0 的转换；写回前合并了你最新的 Spring Data 写入/删除、Hutool 依赖及文档注解，保留你的实现。
+
+用法和分工见 `ES_FEATURE_TODOS.md`，11 组临时后端测试与页面模拟自检见 `VERIFICATION.md`。下方记录保留为历史，下一步以进阶 TODO 为准。
+
 ## 2026-11-16：两套搜索实现共存
 
 新增 Spring Data Elasticsearch 搜索，与原生 Java 客户端实现共用 `NoteSearch` 契约。通过 `app.search.implementation` / `SEARCH_IMPLEMENTATION` 配置选择默认实现，原 `/api/search/notes` 请求和响应保持兼容。

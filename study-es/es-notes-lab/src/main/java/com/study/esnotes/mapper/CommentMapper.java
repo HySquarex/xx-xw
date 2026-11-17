@@ -24,4 +24,18 @@ public interface CommentMapper extends BaseMapper<CommentEntity> {
      * @return 评论，不存在时为空
      */
     CommentEntity selectDetail(@Param("id") long id, @Param("lock") boolean lock);
+    /**
+     * 查询笔记全部评论，包含删除记录。
+     *
+     * @param noteId 笔记 ID
+     * @return 带作者昵称的评论
+     */
+    java.util.List<CommentEntity> selectSyncComments(@Param("noteId") long noteId);
+
+    /**
+     * 统计公开笔记中的未删除评论。
+     *
+     * @return 有效评论数
+     */
+    long countPublishedComments();
 }

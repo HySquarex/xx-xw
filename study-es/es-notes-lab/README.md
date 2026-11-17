@@ -18,7 +18,7 @@
 
 学习路线见 [ES 第一课](docs/ES_LESSONS.md)。搜索已提供两套可对照的实现；`NoteSearchService` 中的索引初始化、写入和删除仍是你的练习入口。
 
-搜索接口 `POST /api/search/notes` 默认使用原生实现；设置 `SEARCH_IMPLEMENTATION=spring-data` 并重启即可切换到 Spring Data，详见 [两套搜索实现](docs/SPRING_DATA_SEARCH.md)。两套实现只检索已发布笔记，并支持分页与安全高亮。事务同步任务仍停留在 `PENDING`；首页“最新笔记”继续使用数据库时间列表。
+搜索接口 `POST /api/search/notes` 默认使用原生实现；设置 `SEARCH_IMPLEMENTATION=spring-data` 并重启即可切换到 Spring Data，详见 [两套搜索实现](docs/SPRING_DATA_SEARCH.md)。两套实现只检索已发布笔记，并支持分页与安全高亮。同步任务已有单实例串行消费、失败记录和重试，实际 ES 操作由你实现；首页“最新笔记”继续使用数据库时间列表。
 
 ## 启动
 
@@ -42,7 +42,7 @@ bash scripts/run.sh
 
 `.env` 由启动脚本导出给 Spring Boot；直接运行 IDE/Maven 时也需要显式配置对应环境变量，Spring Boot 不会自动读取 `.env`。
 
-数据库表结构位于 `src/main/resources/db/schema.sql`，只创建缺失的表，不删除旧数据。第一次在空数据库启动时创建演示账号、两篇笔记和阻断词“测试禁用词”；之后启动不重置数据，空词库也能保持为空。
+数据库表结构位于 `src/main/resources/db/schema.sql`，创建缺失的表，并为新维护状态表插入缺失的单例行，不覆盖旧数据。第一次在空数据库启动时创建演示账号、两篇笔记和阻断词“测试禁用词”；之后启动不重置数据，空词库也能保持为空。
 
 停止数据库可用 `docker-compose stop mysql`，不要使用带 `-v` 的删除命令来重启环境，以免删除自己的学习数据。
 
@@ -52,12 +52,13 @@ Java 21、Spring Boot 3.5.9、MySQL 8.0、MyBatis-Plus 3.5.15、Spring Security�
 
 项目已接入官方客户端与 Spring Data Elasticsearch 5.5.7，Spring Data 模板复用现有客户端。启动需要 MySQL 和 ES；连接、索引初始化与定时同步沿用现有配置。本次搜索接入没有重建索引或迁移已有数据。
 
-点赞收藏、筛选聚合、搜索建议、深分页、索引重建是后续步骤。历史敏感词回查、下架整改、私信和关注不属于当前范围。
+筛选分布、热门、推荐、建议、评论搜索、热搜统计、连续浏览和索引重建的页面/业务流程已接好，新增 ES 操作全部留 TODO。入口与验收见 [进阶 TODO](docs/ES_FEATURE_TODOS.md)。同步调度默认关闭，手动验收后再启用；原定时同步练习保留为显式开关。点赞收藏、历史敏感词回查、下架整改、私信和关注暂不实现。
 
+- [进阶功能的 TODO 与验收](docs/ES_FEATURE_TODOS.md)
 - [两套搜索实现与配置切换](docs/SPRING_DATA_SEARCH.md)
 - [接口说明](docs/API.md)
 - [ES 第一课与后续路线](docs/ES_LESSONS.md)
 - [当前进度和分工](docs/PROGRESS.md)
 - [实际验证记录](docs/VERIFICATION.md)
 
-新增临时单元/集成测试按会话约定在验证后删除；验证命令和结果保留在文档。最终业务流程已在真实 MySQL 8.0 上验证，项目不提供备用业务数据库。
+新增临时单元/集成测试按会话约定在验证后删除；验证命令和结果保留在文档。早期业务流程使用真实 MySQL 8.0 验证；本次进阶流程使用临时 H2 MySQL 兼容模式与模拟 ES 验证，未连接真实 MySQL/ES。项目不提供备用业务数据库。

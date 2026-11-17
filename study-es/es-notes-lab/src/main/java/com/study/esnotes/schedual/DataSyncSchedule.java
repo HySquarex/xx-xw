@@ -34,9 +34,13 @@ import com.study.esnotes.pojo.es.NoteDocument;
 
 @Slf4j
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.search.legacy-sync-enabled", havingValue = "true")
 public class DataSyncSchedule {
     @Resource
     private ElasticsearchClient esClient;
+
+    @Resource
+    private com.study.esnotes.maintenance.IndexMaintenanceService maintenance;
 
     @Resource
     private NoteService notes;
@@ -52,6 +56,10 @@ public class DataSyncSchedule {
      */
     @Scheduled(cron = "0 0 */1 * * ?")
     public void syncTest() throws ElasticsearchException, IOException{
+      java.util.concurrent.locks.Lock lock = maintenance.contentLock();
+      lock.lock();
+      try {
+      maintenance.requireAvailable();
       log.info("数据同步任务开始执行");
       SearchResponse<NoteDocument> search = esClient.search(SearchRequest.of(request->request.index(EsIndexConstant.NOTE_INDEX)
                                        .sort(sort->sort.field(field->field.field("updated_at")
@@ -114,5 +122,8 @@ public class DataSyncSchedule {
 
 
 
+      } finally {
+          lock.unlock();
+      }
     }
 }

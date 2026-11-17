@@ -56,3 +56,13 @@ CREATE TABLE IF NOT EXISTS search_sync_task (
     CONSTRAINT fk_sync_note FOREIGN KEY (note_id) REFERENCES note(id),
     INDEX idx_sync_pending (status,id)
 );
+
+-- 维护窗口跨重启保留，防止重建未完成时意外恢复写入。
+CREATE TABLE IF NOT EXISTS search_index_rebuild (
+    id BIGINT PRIMARY KEY,
+    target_version VARCHAR(100) NOT NULL,
+    stage VARCHAR(20) NOT NULL,
+    updated_at TIMESTAMP(6) NOT NULL
+);
+INSERT IGNORE INTO search_index_rebuild (id, target_version, stage, updated_at)
+VALUES (1, '', 'IDLE', CURRENT_TIMESTAMP(6));

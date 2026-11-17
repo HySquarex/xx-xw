@@ -98,3 +98,23 @@
 `total` 保持 long，`totalRelation` 保留 `eq`/`gte` 语义，`size` 始终是请求页大小。当前使用 from/size 分页，仍受 ES 结果窗口限制，尚未实现深分页。
 
 `GET /api/admin/search-sync/tasks` 返回最近 100 条真实任务。第一步只保存任务，不启动消费器，不把未执行的 ES 操作标记为成功。
+
+## 进阶功能接口（2026-11-17）
+
+现有 `/api/search/notes` 可附加 category、tags、publishedFrom/To、sort、facets；旧请求兼容。新增接口：
+
+| 方法 | 路径 | 权限与用途 |
+| --- | --- | --- |
+| GET | `/api/notes/{id}/related` | 先检查当前笔记可见性，相关推荐 |
+| GET | `/api/search/suggestions` | 公开标题建议，prefix 可空 |
+| GET | `/api/notes/{id}/comments/search` | 先检查笔记公开可见，keyword 非空 |
+| GET | `/api/notes/{id}/comments/{commentId}/location` | 公开笔记内最新评论的楼层/回复分页 |
+| GET | `/api/search/trending` | 公开安全热词，最近 24 小时 |
+| GET | `/api/admin/search-statistics` | 管理员 UTC 时间窗口统计 |
+| POST | `/api/search/notes/cursor` | 公开搜索快照，CSRF 必需 |
+| DELETE | `/api/search/notes/cursor/{token}` | 关闭快照，CSRF 必需 |
+| POST | `/api/admin/search-sync/run` | 管理员手动消费 size 条待处理任务 |
+| POST | `/api/admin/search-sync/tasks/{id}/retry` | 管理员将失败任务重新入队 |
+| GET / POST | `/api/admin/search-indices/rebuild` | 管理员维护状态/步骤 |
+
+所有写请求沿用 Session/CSRF。新 ES 操作尚未实现时返回 501；成功的旧搜索不会因事件 TODO 失败而报错。完整请求、响应及验收约束见 [进阶 TODO](ES_FEATURE_TODOS.md)。

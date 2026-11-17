@@ -7,12 +7,13 @@ import java.util.Objects;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.study.esnotes.note.Note;
 import com.study.esnotes.constant.EsIndexConstant;
+import org.springframework.data.annotation.Id;
 import org.springframework.data.elasticsearch.annotations.Document;
 import org.springframework.data.elasticsearch.annotations.Field;
 import org.springframework.data.elasticsearch.annotations.FieldType;
 
 @Document(indexName = EsIndexConstant.NOTE_INDEX, createIndex = false)
-public record NoteDocument(@Field("note_id") @JsonProperty (value = "note_id")long noteId,
+public record NoteDocument(@Field("note_id") @JsonProperty (value = "note_id")@Id long noteId,
                            @Field("author_id") @JsonProperty (value = "author_id")long authorId,
                            String authorName,
                            String title,

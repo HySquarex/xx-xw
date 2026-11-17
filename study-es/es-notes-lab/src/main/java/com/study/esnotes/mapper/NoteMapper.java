@@ -33,4 +33,11 @@ public interface NoteMapper extends BaseMapper<NoteEntity> {
      * @return 按更新时间和 ID 排序的笔记分页
      */
     Page<NoteEntity> selectUpdatedPage(Page<NoteEntity> page, @Param("updatedAt") LocalDateTime updatedAt);
+    /**
+     * 读取用于同步的笔记，包含已删除状态及作者昵称。
+     *
+     * @param id 笔记 ID
+     * @return 笔记，不存在时为空
+     */
+    NoteEntity selectSyncDetail(@Param("id") long id);
 }

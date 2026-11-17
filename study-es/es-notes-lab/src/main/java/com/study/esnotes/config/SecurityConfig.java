@@ -36,7 +36,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, AuthService users) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/index.html", "/assets/**", "/api/auth/csrf", "/error").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/notes", "/api/notes/*", "/api/notes/*/comments", "/api/comments/*/replies").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/notes", "/api/notes/*", "/api/notes/*/comments", "/api/comments/*/replies",
+                        "/api/notes/*/related", "/api/notes/*/comments/search", "/api/notes/*/comments/*/location").permitAll()
                 .requestMatchers("/api/search/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated());

@@ -132,6 +132,35 @@ public class CommentService {
     }
 
     /**
+     * 定位仍然可见的评论所在楼层页和回复页，删除的根楼层保留占位。
+     *
+     * @param noteId 笔记 ID
+     * @param commentId 目标评论 ID
+     * @param size 页面大小
+     * @return 根楼层和分页位置
+     */
+    public CommentLocation locate(long noteId, long commentId, int size) {
+        notes.visible(noteId, null);
+        Comment comment = find(commentId, false);
+        if (comment.noteId() != noteId || comment.deleted()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "评论不存在或已经删除", null);
+        }
+        long root = comment.rootId() == null ? comment.id() : comment.rootId();
+        long floors = mapper.selectCount(Wrappers.<CommentEntity>lambdaQuery()
+                .eq(CommentEntity::getNoteId, noteId).isNull(CommentEntity::getRootId).le(CommentEntity::getId, root));
+        long replies = 0;
+        if (comment.rootId() != null) {
+            replies = mapper.selectCount(Wrappers.<CommentEntity>lambdaQuery()
+                    .eq(CommentEntity::getNoteId, noteId).eq(CommentEntity::getRootId, root).le(CommentEntity::getId, commentId));
+        }
+        return new CommentLocation(String.valueOf(commentId), String.valueOf(root), (floors - 1) / size + 1,
+                comment.rootId() == null ? 0 : (replies - 1) / size + 1);
+    }
+
+    public record CommentLocation(String commentId, String rootId, long rootPage, long replyPage) {
+    }
+
+    /**
      * 读取评论记录。
      *
      * @param id 评论 ID

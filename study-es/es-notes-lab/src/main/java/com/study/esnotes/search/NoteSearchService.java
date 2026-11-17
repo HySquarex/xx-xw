@@ -29,6 +29,8 @@ public class NoteSearchService implements NoteSearch {
 
     @Resource
     private ElasticsearchClient esClient;
+    @Resource
+    private EsPracticeService practice;
     /**
      * 创建索引及读写别名，由学习者完成 ES-01。
      *
@@ -78,6 +80,9 @@ public class NoteSearchService implements NoteSearch {
      */
     @Override
     public SearchPage search(SearchInput input) throws IOException {
+        if (input.advanced()) {
+            return practice.search(input);
+        }
         Query textQuery = Query.of(query -> query.matchAll(all -> all));
         if (input.keyword() != null && !input.keyword().isBlank()) {
             textQuery = Query.of(query -> query.multiMatch(match -> match

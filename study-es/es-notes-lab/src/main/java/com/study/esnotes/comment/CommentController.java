@@ -62,6 +62,20 @@ public class CommentController {
     }
 
     /**
+     * 根据最新评论状态定位楼层和回复分页。
+     *
+     * @param id 笔记 ID
+     * @param commentId 评论 ID
+     * @param size 分页大小
+     * @return 楼层位置
+     */
+    @GetMapping("/api/notes/{id}/comments/{commentId}/location")
+    public ApiResponse<CommentService.CommentLocation> locate(@PathVariable long id, @PathVariable long commentId,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+        return ApiResponse.ok(comments.locate(id, commentId, size));
+    }
+
+    /**
      * 创建评论或回复。
      *
      * @param id 笔记 ID

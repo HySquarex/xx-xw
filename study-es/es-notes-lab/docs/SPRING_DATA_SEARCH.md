@@ -57,3 +57,7 @@ Jackson 的 `@JsonProperty` 与 Spring Data 的 `@Field` 是两套独立映射�
 ## 验证
 
 8 项临时验证通过，具体记录见 `VERIFICATION.md` 的 Spring Data 搜索章节。只读检查时索引有 1002 篇文档，其中 902 篇发布、100 篇草稿；两套公开查询都返回 902 条总数。测试未启动数据库、索引初始化和同步定时任务，未修改任何现有文档。
+
+## 进阶筛选的边界
+
+2026-11-17 扩展了共用 SearchInput：分类、标签、UTC 发布时间范围、排序及聚合标志。原生实现将新条件交给 `EsPracticeService.search` 的 TODO；Spring Data 的对应分支暂时返回明确 501，等待你用 NativeQuery 补齐。不带新条件的原搜索仍按配置执行。完整分工见 `ES_FEATURE_TODOS.md`。

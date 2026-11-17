@@ -1,12 +1,16 @@
 package com.study.esnotes.search;
 
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.json.JSONUtil;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.houbb.heaven.util.util.JsonUtil;
 import com.study.esnotes.constant.EsIndexConstant;
 import com.study.esnotes.pojo.es.NoteDocument;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,12 +21,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.elasticsearch.client.elc.ElasticsearchClients;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.core.*;
+import org.springframework.data.elasticsearch.core.document.Document;
 import org.springframework.data.elasticsearch.core.index.AliasAction;
 import org.springframework.data.elasticsearch.core.index.AliasActionParameters;
 import org.springframework.data.elasticsearch.core.index.AliasActions;
 import org.springframework.data.elasticsearch.core.mapping.IndexCoordinates;
 import org.springframework.data.elasticsearch.core.query.HighlightQuery;
 import org.springframework.data.elasticsearch.core.query.UpdateQuery;
+import org.springframework.data.elasticsearch.core.query.UpdateResponse;
 import org.springframework.data.elasticsearch.core.query.highlight.Highlight;
 import org.springframework.data.elasticsearch.core.query.highlight.HighlightField;
 import org.springframework.data.elasticsearch.core.query.highlight.HighlightParameters;
@@ -36,12 +42,8 @@ public class SpringDataNoteSearchService implements NoteSearch {
     private final ElasticsearchOperations operations;
 
 
-
-
-
-
     @Override
-    public void initializeIndex() throws IOException {
+    public void initializeIndex() {
         // 这里可以通过spring data 自动创建，也可以手动创建
         // 直接文档实体创建索引，前提是实体上要加上对应的注解
         IndexOperations indexOperations = operations.indexOps(NoteDocument.class);
@@ -56,19 +58,20 @@ public class SpringDataNoteSearchService implements NoteSearch {
     }
 
     @Override
-    public void upsert(NoteDocument document) throws IOException {
+    public void upsert(NoteDocument document) {
         // 部分更新切要求有_id对应的字段，没有upsert语义
        // operations.update(document,IndexCoordinates.of(EsIndexConstant.NOTE_INDEX));
+        Map<String, Object> fieldMap = BeanUtil.beanToMap(document);
         UpdateQuery updateQuery = UpdateQuery.builder(String.valueOf(document.noteId()))
                 .withDocAsUpsert(true)
-                .withDocument(document).build();
-        operations.update(updateQuery)
+                .withDocument(Document.from(fieldMap)).build();
+        UpdateResponse updateResponse = operations.update(updateQuery);
     }
 
 
     @Override
     public void delete(String noteId) throws IOException {
-
+        operations.delete(noteId,NoteDocument.class);
     }
 
 
@@ -81,6 +84,11 @@ public class SpringDataNoteSearchService implements NoteSearch {
      */
     @Override
     public SearchPage search(SearchInput input) throws IOException {
+        if (input.advanced()) {
+            // TODO ES-04/05：用 NativeQuery 补齐相同的筛选、排序和聚合，不能忽略条件。
+            throw new com.study.esnotes.common.ApiException(org.springframework.http.HttpStatus.NOT_IMPLEMENTED,
+                    "Spring Data 筛选与热门搜索尚未完成，请完成 ES-04/05 TODO", null);
+        }
         Query query = Query.of(q->q.matchAll(all->all));
         if (StringUtils.hasLength(input.keyword())){
             query = Query.of(
@@ -103,7 +111,7 @@ public class SpringDataNoteSearchService implements NoteSearch {
                                 bool -> bool.must(finalQuery)
                                         .filter(filter -> filter.term(term -> term.field("status").value("PUBLISHED")))
                         )
-                ).withPageable(PageRequest.of(input.page(), input.size()))
+                ).withPageable(PageRequest.of(input.page() - 1, input.size()))
                 .withSort(sort -> sort.score(score -> score.order(SortOrder.Desc)))
                 .withSort(sort -> sort.field(field -> field.field("note_id").order(SortOrder.Desc)))
                 .withHighlightQuery(highlightQuery).build();
