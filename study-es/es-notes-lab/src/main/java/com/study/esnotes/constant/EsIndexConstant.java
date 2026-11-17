@@ -1,7 +1,7 @@
 package com.study.esnotes.constant;
 
 public class EsIndexConstant {
-    public final static String NOTE_INDEX = "note_index";
+    public final static String NOTE_INDEX = "note";
 
     public final static String NOTE_INDEX_MAPPING= """
     {
