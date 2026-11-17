@@ -4,6 +4,7 @@
  * @returns {Element|null} 页面元素
  */
 const $ = (selector) => document.querySelector(selector);
+const CSRF_INVALID = 40301;
 const state = { user: null, csrf: null, view: 'discover', page: 1, size: 12, search: false,
   editingId: null, editingStatus: 'DRAFT', note: null, replyTo: null, commentPage: 1, words: [], cursor: null, cursorQuery: null, cursorItems: [],
   commentSearchPage: 1, commentSearchKeyword: '', suggestionVersion: 0 };
@@ -56,9 +57,12 @@ async function refreshCsrf() {
  * @param {object} options 请求参数
  * @returns {Promise<any>} 响应数据
  */
-async function api(path, { method = 'GET', body, form = false } = {}) {
+async function api(path, { method = 'GET', body, form = false, retryCsrf = true } = {}) {
   const headers = {};
   if (method !== 'GET') {
+    if (!state.csrf) {
+      await refreshCsrf();
+    }
     headers[state.csrf.headerName] = state.csrf.token;
   }
   if (body !== undefined) {
@@ -67,7 +71,20 @@ async function api(path, { method = 'GET', body, form = false } = {}) {
   const response = await fetch(path, { method, credentials: 'same-origin', headers,
     body: body === undefined ? undefined : (form ? new URLSearchParams(body).toString() : JSON.stringify(body)) });
   const result = await response.json();
+  if (method !== 'GET' && retryCsrf && response.status === 403 && result.code === CSRF_INVALID) {
+    await refreshCsrf();
+    if (state.user) {
+      await refreshUser();
+    }
+    return api(path, { method, body, form, retryCsrf: false });
+  }
   if (!response.ok) {
+    if (response.status === 401 && path !== '/api/auth/me' && path !== '/api/auth/login') {
+      setUser(null);
+      if (!$('#login-dialog').open) {
+        $('#login-dialog').showModal();
+      }
+    }
     const error = new Error(result.message);
     error.status = response.status;
     error.details = result.data;
@@ -111,13 +128,21 @@ async function perform(action) {
  */
 async function refreshUser() {
   try {
-    state.user = await api('/api/auth/me');
+    setUser(await api('/api/auth/me'));
   } catch (error) {
     if (error.status !== 401) {
       throw error;
     }
-    state.user = null;
+    setUser(null);
   }
+}
+
+/**
+ * 同步内存身份和页面上的账号、管理入口。
+ * @param {object|null} user 当前用户资料，未登录时为 null
+ */
+function setUser(user) {
+  state.user = user;
   $('#account').textContent = state.user ? `${state.user.nickname} · 退出 ↗` : '登录，开始记录 ↗';
   document.querySelectorAll('.admin-only').forEach((item) => { item.hidden = state.user?.role !== 'ADMIN'; });
 }

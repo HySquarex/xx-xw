@@ -25,8 +25,8 @@ public record NoteDocument(@Field("note_id") @JsonProperty (value = "note_id")@I
                            String status,
                            @JsonProperty("comment_count") int commentCount,
                            @Field(type = FieldType.Date, format = {}, pattern = "uuuu-MM-dd HH:mm:ss")
-                           @JsonProperty("update_at")
-                           LocalDateTime updateAt,
+                           @JsonProperty("updated_at")
+                           LocalDateTime updatedAt,
                            @JsonProperty("published_at")
                            LocalDateTime publishedAt
 

@@ -6,7 +6,7 @@
 
 实体 ID 输出为字符串，避免浏览器大整数精度问题；时间为 ISO 8601 UTC。笔记和评论分页从 `1` 开始，`size` 最大为 `100`，用于控制单次数据库响应大小。
 
-写请求需要先 GET `/api/auth/csrf`，取返回的 `headerName` 与 `token` 作为请求头。登录成功或退出后重新获取令牌。登录用表单参数 `username`、`password`；其余写接口用 JSON。
+写请求需要先 GET `/api/auth/csrf`，取返回的 `headerName` 与 `token` 作为请求头。登录成功或退出后重新获取令牌。登录用表单参数 `username`、`password`；其余写接口用 JSON。HTTP 403 且响应 `code` 为 `40301` 时，请求在进入业务前被 CSRF 校验拦截，可以重新取令牌后重试一次。
 
 ## 身份与权限
 

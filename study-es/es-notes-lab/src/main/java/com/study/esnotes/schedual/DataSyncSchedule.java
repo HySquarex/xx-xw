@@ -74,7 +74,7 @@ public class DataSyncSchedule {
           Hit<NoteDocument> hit = hits.get(0);
           NoteDocument source = hit.source();
           if (source != null) {
-              updatedAt = source.updateAt();
+              updatedAt = source.updatedAt();
           }
       }
 

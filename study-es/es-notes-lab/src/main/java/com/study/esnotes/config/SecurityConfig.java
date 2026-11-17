@@ -10,9 +10,12 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfException;
 
 @Configuration
 public class SecurityConfig {
+    private static final int CSRF_INVALID = 40301;
+
     /**
      * 配置账号密码哈希。
      *
@@ -64,7 +67,11 @@ public class SecurityConfig {
                 .accessDeniedHandler((request, response, exception) -> {
                     response.setStatus(403);
                     response.setContentType("application/json;charset=UTF-8");
-                    json.writeValue(response.getOutputStream(), new ApiResponse<>(403, "没有权限或请求令牌已失效，请刷新后重试", null));
+                    if (exception instanceof CsrfException) {
+                        json.writeValue(response.getOutputStream(), new ApiResponse<>(CSRF_INVALID, "请求令牌已失效，请重试", null));
+                        return;
+                    }
+                    json.writeValue(response.getOutputStream(), new ApiResponse<>(403, "没有权限", null));
                 }));
         return http.build();
     }
