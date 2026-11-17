@@ -1,13 +1,15 @@
-package com.study.esnotes.search;
+package com.study.esnotes.service;
 
 import com.study.esnotes.common.ApiException;
-import com.study.esnotes.search.SearchFeatures.*;
+import com.study.esnotes.service.SearchFeatures.*;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import com.study.esnotes.service.impl.SearchFeatureService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;

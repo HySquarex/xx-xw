@@ -1,10 +1,11 @@
-package com.study.esnotes.search;
+package com.study.esnotes.service;
 
 import com.study.esnotes.common.ApiException;
 import com.study.esnotes.note.Note;
-import com.study.esnotes.search.NoteSearch.SearchInput;
-import com.study.esnotes.search.NoteSearch.SearchPage;
-import com.study.esnotes.search.SearchFeatures.*;
+import com.study.esnotes.service.impl.SyncProjectionService;
+import com.study.esnotes.service.NoteSearch.SearchInput;
+import com.study.esnotes.service.NoteSearch.SearchPage;
+import com.study.esnotes.service.SearchFeatures.*;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;

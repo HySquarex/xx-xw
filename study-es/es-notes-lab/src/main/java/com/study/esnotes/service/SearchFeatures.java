@@ -1,4 +1,4 @@
-package com.study.esnotes.search;
+package com.study.esnotes.service;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;

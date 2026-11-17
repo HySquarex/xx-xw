@@ -1,24 +1,18 @@
-package com.study.esnotes.search;
+package com.study.esnotes.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.json.JSONUtil;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.houbb.heaven.util.util.JsonUtil;
 import com.study.esnotes.constant.EsIndexConstant;
 import com.study.esnotes.pojo.es.NoteDocument;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
+import com.study.esnotes.service.NoteSearch;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.elasticsearch.client.elc.ElasticsearchClients;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.core.*;
 import org.springframework.data.elasticsearch.core.document.Document;

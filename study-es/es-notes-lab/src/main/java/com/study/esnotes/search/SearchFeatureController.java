@@ -4,7 +4,10 @@ import com.study.esnotes.auth.AuthService;
 import com.study.esnotes.common.ApiResponse;
 import com.study.esnotes.maintenance.IndexMaintenanceService;
 import com.study.esnotes.pojo.entity.IndexRebuildEntity;
-import com.study.esnotes.search.SearchFeatures.*;
+import com.study.esnotes.service.SearchCursorService;
+import com.study.esnotes.service.SearchFeatures.*;
+import com.study.esnotes.service.NoteSearch;
+import com.study.esnotes.service.impl.SearchFeatureService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -53,7 +56,7 @@ public class SearchFeatureController {
      */
     @GetMapping("/api/notes/{id}/related")
     public ApiResponse<List<NoteSearch.SearchHit>> related(@PathVariable long id,
-            @RequestParam(defaultValue = "6") @Min(1) @Max(100) int size, Authentication authentication) throws IOException {
+                                                           @RequestParam(defaultValue = "6") @Min(1) @Max(100) int size, Authentication authentication) throws IOException {
         return ApiResponse.ok(features.related(id, authentication == null ? null : users.current(authentication), size));
     }
 

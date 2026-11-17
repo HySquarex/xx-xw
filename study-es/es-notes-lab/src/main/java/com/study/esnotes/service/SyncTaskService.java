@@ -1,4 +1,4 @@
-package com.study.esnotes.search;
+package com.study.esnotes.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.study.esnotes.mapper.SearchSyncTaskMapper;

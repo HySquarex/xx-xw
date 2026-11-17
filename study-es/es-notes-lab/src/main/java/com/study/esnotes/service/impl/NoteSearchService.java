@@ -1,4 +1,4 @@
-package com.study.esnotes.search;
+package com.study.esnotes.service.impl;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.SortOrder;
@@ -13,6 +13,8 @@ import co.elastic.clients.util.ObjectBuilder;
 import com.study.esnotes.common.ApiException;
 import com.study.esnotes.constant.EsIndexConstant;
 import com.study.esnotes.pojo.es.NoteDocument;
+import com.study.esnotes.service.EsPracticeService;
+import com.study.esnotes.service.NoteSearch;
 import com.study.esnotes.util.EsUtils;
 import jakarta.annotation.Resource;
 import java.io.IOException;

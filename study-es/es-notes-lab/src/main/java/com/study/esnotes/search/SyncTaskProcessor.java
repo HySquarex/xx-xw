@@ -7,6 +7,9 @@ import com.study.esnotes.mapper.SearchSyncTaskMapper;
 import com.study.esnotes.pojo.entity.SearchSyncTaskEntity;
 import java.util.List;
 import java.util.concurrent.locks.Lock;
+
+import com.study.esnotes.service.EsPracticeService;
+import com.study.esnotes.service.impl.SyncProjectionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;

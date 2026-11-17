@@ -1,16 +1,19 @@
-package com.study.esnotes.search;
+package com.study.esnotes.service.impl;
 
 import com.study.esnotes.auth.CurrentUser;
 import com.study.esnotes.common.ApiException;
 import com.study.esnotes.note.Note;
 import com.study.esnotes.note.NoteService;
 import com.study.esnotes.sensitive.SensitiveService;
-import com.study.esnotes.search.SearchFeatures.*;
+import com.study.esnotes.service.SearchFeatures.*;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+
+import com.study.esnotes.service.EsPracticeService;
+import com.study.esnotes.service.NoteSearch;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;

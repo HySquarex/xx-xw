@@ -7,7 +7,7 @@ import com.study.esnotes.common.ApiException;
 import com.study.esnotes.common.PageResult;
 import com.study.esnotes.mapper.NoteMapper;
 import com.study.esnotes.pojo.entity.NoteEntity;
-import com.study.esnotes.search.SyncTaskService;
+import com.study.esnotes.service.SyncTaskService;
 import com.study.esnotes.sensitive.SensitiveService;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;

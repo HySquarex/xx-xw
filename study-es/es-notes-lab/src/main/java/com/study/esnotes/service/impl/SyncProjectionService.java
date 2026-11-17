@@ -1,10 +1,9 @@
-package com.study.esnotes.search;
+package com.study.esnotes.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.study.esnotes.mapper.CommentMapper;
 import com.study.esnotes.mapper.NoteMapper;
 import com.study.esnotes.note.Note;
-import com.study.esnotes.pojo.entity.CommentEntity;
 import com.study.esnotes.pojo.entity.NoteEntity;
 import com.study.esnotes.pojo.es.CommentDocument;
 import com.study.esnotes.pojo.es.NoteDocument;

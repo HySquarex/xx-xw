@@ -1,6 +1,11 @@
 package com.study.esnotes.search;
 
 import com.study.esnotes.common.ApiResponse;
+import com.study.esnotes.service.NoteSearch;
+import com.study.esnotes.service.SyncTaskService;
+import com.study.esnotes.service.impl.NoteSearchService;
+import com.study.esnotes.service.impl.SearchFeatureService;
+import com.study.esnotes.service.impl.SpringDataNoteSearchService;
 import jakarta.validation.Valid;
 
 import java.io.IOException;
