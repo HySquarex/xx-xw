@@ -19,7 +19,7 @@ public interface EsPracticeService {
      * @return 分页结果及基于全部命中文档的分类/标签计数
      * @throws IOException ES 通信失败
      */
-     SearchPage search(SearchInput input);
+     SearchPage search(SearchInput input) throws IOException;
 
     /**
      * 查找相似的公开笔记。

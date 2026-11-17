@@ -62,7 +62,7 @@ public class SearchCursorService {
         CursorBatch batch;
         try {
             batch = es.cursor(query, session.pitId(), session.after());
-        } catch (IOException | RuntimeException exception) {
+        } catch (RuntimeException exception) {
             if (first) {
                 try {
                     close(token);
