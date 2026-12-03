@@ -3,8 +3,9 @@ package com.study.esnotes.service.impl;
 import cn.hutool.json.JSONUtil;
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.SortOrder;
+import co.elastic.clients.elasticsearch._types.Time;
 import co.elastic.clients.elasticsearch._types.aggregations.Aggregate;
-import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
+import co.elastic.clients.elasticsearch._types.query_dsl.*;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.HighlighterEncoder;
@@ -43,10 +44,6 @@ public class EsPracticeServiceImpl implements EsPracticeService {
      * @return 分页结果及基于全部命中文档的分类/标签计数
      */
     public SearchPage search(SearchInput input) throws IOException {
-        if ("hot".equals(input.sort())){
-            throw pending("ES-05", "热门笔记");
-        }
-
         BoolQuery.Builder bool = new BoolQuery.Builder()
                 .filter(q -> q.term(t -> t.field("status").value("PUBLISHED")));
         if (!input.keyword().isBlank()){
@@ -74,9 +71,34 @@ public class EsPracticeServiceImpl implements EsPracticeService {
                 return d;
             })));
         }
+        Query baseQuery = bool.build()._toQuery();
+        Query query = baseQuery;
 
-            SearchRequest.Builder builder = new SearchRequest.Builder().index(EsIndexConstant.NOTE_INDEX)
-                    .query(bool.build()._toQuery())
+        if ("hot".equals(input.sort())){
+             query = FunctionScoreQuery.of(f -> f
+                    .query(baseQuery)
+                    .functions(fn -> fn.fieldValueFactor(v -> v
+                            .field("comment_count")
+                            .modifier(FieldValueFactorModifier.Log1p)
+                            .missing(0.0)
+                    ))
+                    .functions(fn -> fn.weight(3.0).gauss(g -> g.date(d -> d
+                            .field("publidshed_at")
+                            .placement(p -> p
+                                    .origin("now")
+                                    .scale(Time.of(t -> t.time("7d")))
+                                    .decay(0.5)
+                            )
+                    )))
+                    .scoreMode(FunctionScoreMode.Sum)
+                    .boostMode(FunctionBoostMode.Sum)
+            )._toQuery();
+
+        }
+
+
+        SearchRequest.Builder builder = new SearchRequest.Builder().index(EsIndexConstant.NOTE_INDEX)
+                    .query(query)
                     .from((input.page() - 1) * input.size())
                     .size(input.size())
                     .highlight(h -> h.fields("title", f -> f)
