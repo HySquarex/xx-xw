@@ -1,10 +1,67 @@
-**/.gradle/
-**/gradle
-.idea
-**/build/
-**/target
-**/logs
-**/*.iml
+# Java build output
+target/
+build/
+out/
+*.class
+*.jar
+*.war
+*.ear
+!**/.mvn/wrapper/maven-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
 
-/nacos/work/Tomcat/localhost/nacos/
-/nacos/
+# Maven and Gradle generated files
+.gradle/
+.mvn/timing.properties
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+
+# Frontend dependencies, output and caches
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.npm-cache/
+.cache/
+*.tsbuildinfo
+
+# Test and coverage reports
+coverage/
+.nyc_output/
+
+# Runtime logs and JVM diagnostics
+logs/
+*.log
+*.log.*
+*.hprof
+*.jfr
+hs_err_pid*
+replay_pid*
+
+# Local Nacos runtime data
+/nacos/data/
+/nacos/work/
+
+# IDE generated files
+.idea/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+.factorypath
+.apt_generated/
+.sts4-cache/
+
+# Temporary and operating system files
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
