@@ -1,56 +1,47 @@
 package com.base.socket.client;
 
-import java.io.*;
+import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.nio.ByteBuffer;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
-import java.util.Iterator;
-import java.util.Set;
+import java.util.Scanner;
 
+/**
+* 纯 NIO 没有 selector的代码演示
+ */
 public class NioSocketClient {
-    static void main() throws IOException {
-        Selector selector = Selector.open();
-        SocketChannel socketChannel = SocketChannel.open();
-        socketChannel.configureBlocking(false);
-        socketChannel.connect(new InetSocketAddress(7000));
-        socketChannel.register(selector, SelectionKey.OP_CONNECT|SelectionKey.OP_READ);
+
+    static void main() throws IOException, InterruptedException {
+        SocketChannel socket = SocketChannel.open();
+        socket.configureBlocking(false);
+        //发起连接；非阻塞模式下可能立即返回 false，表示连接尚未完成
+        socket.connect(new InetSocketAddress(8000));
+        // 	检查底层连接结果；成功时完成通道状态转换，让通道可以正常读写
+        while (!socket.finishConnect()) {
+            Thread.sleep(10);
+        }
+        System.out.println("连接成功");
+
+
+        System.out.println(socket.isConnected());
+        Scanner scanner = new Scanner(System.in);
+        ByteBuffer buffer = ByteBuffer.allocate(1024);
         while (true){
-            int selected = selector.select();
-            if (selected<=0){
-                continue;
-            }
-            Set<SelectionKey> keys = selector.selectedKeys();
-            Iterator<SelectionKey> iterator = keys.iterator();
-            while (iterator.hasNext()){
-                SelectionKey key = iterator.next();
-                if (key.isConnectable()) {
-                    if (socketChannel.finishConnect()){
-                        key.interestOps(key.interestOps() & ~SelectionKey.OP_CONNECT);
-                    }
-                }else if (key.isReadable()){
+            String next = scanner.next();
+            socket.write(ByteBuffer.wrap(next.getBytes(StandardCharsets.UTF_8)));
 
-                    ByteBuffer buffer = ByteBuffer.allocate(32);
-                    int readLen = socketChannel.read(buffer);
-                    if (readLen!=-1){
-                        System.out.println("客户端响应:"+new String(buffer.array(),0,readLen,StandardCharsets.UTF_8));
-                        key.interestOps(SelectionKey.OP_WRITE);
-                    }else{
-                        System.out.println("连接已断开");
-                    }
-                } else if (key.isWritable()) {
-                    int writeLen = socketChannel.write(ByteBuffer.wrap("hello I am client".getBytes(StandardCharsets.UTF_8)));
-                    if (writeLen==-1){
-                        System.out.println("连接已断开");
-                    }else{
-                        key.interestOps(key.interestOps() & ~SelectionKey.OP_WRITE);
-                    }
 
+            while(true){
+                int read = socket.read(buffer);
+                if (read>0){
+                    buffer.flip();
+                    System.out.println("服务端响应："+new String(buffer.array(),0,read,StandardCharsets.UTF_8));
+                    break;
                 }
             }
         }
+
+
     }
 }
