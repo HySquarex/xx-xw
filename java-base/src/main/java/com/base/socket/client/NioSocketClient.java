@@ -23,7 +23,6 @@ public class NioSocketClient {
         }
         System.out.println("连接成功");
 
-
         System.out.println(socket.isConnected());
         Scanner scanner = new Scanner(System.in);
         ByteBuffer buffer = ByteBuffer.allocate(1024);

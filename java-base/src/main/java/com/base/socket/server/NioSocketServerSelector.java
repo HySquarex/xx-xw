@@ -29,13 +29,16 @@ public class NioSocketServerSelector {
             while (iterator.hasNext()){
                 SelectionKey key = iterator.next();
                 iterator.remove();
-                SocketChannel clientClient = (SocketChannel) key.channel();
+
                 if (key.isAcceptable()){
+                    ServerSocketChannel serverSocketChannel = (ServerSocketChannel) key.channel();
+                    SocketChannel clientClient = serverSocketChannel.accept();
                     clientClient.configureBlocking(false);
                     clientClient.register(selector,SelectionKey.OP_READ);
                     continue;
                 }
                 if (key.isReadable()){
+                    SocketChannel clientClient = (SocketChannel) key.channel();
                     ByteBuffer buffer = ByteBuffer.allocate(1024);
                     int readLen = clientClient.read(buffer);
                     buffer.flip();
@@ -45,6 +48,7 @@ public class NioSocketServerSelector {
                 }
 
                 if (key.isWritable()){
+                    SocketChannel clientClient = (SocketChannel) key.channel();
                     ByteBuffer burrer = (ByteBuffer) key.attachment();
                     clientClient.write(burrer);
                 }
