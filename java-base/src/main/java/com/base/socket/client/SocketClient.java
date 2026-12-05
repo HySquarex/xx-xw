@@ -5,6 +5,9 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * bio 模式的客户端，主要逻辑就是完成一次发送消息，然后读取服务端响应内容
+ */
 public class SocketClient {
     static void main() throws IOException {
         try(Socket socket = new Socket()) {
