@@ -124,7 +124,9 @@ public class NioSocketServerSelector3 {
                                     SocketChannel clientClient = (SocketChannel) key.channel();
                                     ByteBuffer burrer = (ByteBuffer) key.attachment();
                                     try {
-                                        clientClient.write(burrer);
+                                        if (burrer.hasRemaining()){
+                                            clientClient.write(burrer);
+                                        }
                                     } catch (IOException e) {
                                         throw new RuntimeException(e);
                                     }
