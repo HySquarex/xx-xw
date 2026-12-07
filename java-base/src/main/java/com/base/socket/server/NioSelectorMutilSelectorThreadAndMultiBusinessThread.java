@@ -15,7 +15,6 @@ import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Phaser;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -118,7 +117,6 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
         private final ExecutorService executorService;
         private final Selector selector;
         private final Selector acceptSelector;
-        private final Phaser pendingTasks = new Phaser(1);
         private volatile boolean running = true;
 
         /**
@@ -153,7 +151,7 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
         }
 
         /**
-         * 监听就绪事件，退出时停止接收连接，等待所属业务任务结束后清理连接及 Selector。
+         * 监听就绪事件，退出时停止接收连接并直接清理连接及 Selector。
          */
         @Override
         public void run() {
@@ -253,8 +251,7 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                 e.printStackTrace();
             } finally {
                 stop();
-                // Worker 自身作为一个参与方，只等待自己的任务结束，不关闭其他 Worker 仍在使用的线程池。
-                pendingTasks.arriveAndAwaitAdvance();
+                // shortcut: 示例退出时直接关闭连接，不等待业务任务；需要平滑退出时再增加任务协调。
                 for (SelectionKey key : selector.keys()) {
                     if (key.channel() instanceof SocketChannel clientClient) {
                         closeClient(clientClient);
@@ -273,23 +270,15 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
         }
 
         /**
-         * 提交并跟踪当前 Worker 的业务任务，提交被拒绝时关闭对应连接。
+         * 提交业务任务，提交被拒绝时关闭对应连接。
          *
          * @param key 已暂停读写监听的客户端注册信息
          * @param task 待读取请求或写入响应的业务任务
          */
         private void submitTask(SelectionKey key, Runnable task) {
-            pendingTasks.register();
             try {
-                executorService.submit(() -> {
-                    try {
-                        task.run();
-                    } finally {
-                        pendingTasks.arriveAndDeregister();
-                    }
-                });
+                executorService.submit(task);
             } catch (RejectedExecutionException e) {
-                pendingTasks.arriveAndDeregister();
                 // 提交前已暂停监听，拒绝后必须关闭连接，不能让连接挂起或让异常终止整个 Worker。
                 System.err.println("业务线程池已满或已关闭，拒绝任务并关闭连接：" + key.channel());
                 closeClient((SocketChannel) key.channel());
