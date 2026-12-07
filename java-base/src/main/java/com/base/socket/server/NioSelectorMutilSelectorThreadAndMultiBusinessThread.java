@@ -77,6 +77,7 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
         public void addChannel(SocketChannel socketChannel) throws IOException {
             socketChannel.configureBlocking(false);
             socketChannel.register(selector,SelectionKey.OP_READ);
+            // 跨线程注册不会自动结束当前 select()，需唤醒监听线程使新连接参与下一轮选择。
             selector.wakeup();
         }
 
@@ -99,7 +100,7 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                             continue;
                         }
                         if (key.isReadable()){
-                            // 读写操作是异步线程进行的，可能还没有处理完这下一次就又监听到了，导致重复处理，所以这里需要暂停监听
+                            // 提交任务前暂停监听，避免业务线程尚未读走数据时重复派发同一连接。
                             key.interestOps(0);
                             executorService.submit(new Runnable() {
                                 public void run() {
@@ -113,6 +114,7 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                                             System.out.println("客户端通道已关闭");
                                             return;
                                         }else if (readLen == 0){
+                                            // 未读到数据时恢复读监听，不能让连接一直停留在暂停状态。
                                             key.interestOps(SelectionKey.OP_READ);
                                             selector.wakeup();
                                             return;
@@ -122,8 +124,10 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                                     }
                                     buffer.flip();
                                     System.out.println("收到客户端请求："+new String(buffer.array(),0,readLen,StandardCharsets.UTF_8));
+                                    // 先保存响应再开启写监听，避免写任务取得尚未准备好的 attachment。
                                     key.attach(ByteBuffer.wrap("这是服务端要回应的数据".getBytes(StandardCharsets.UTF_8)));
                                     key.interestOps(SelectionKey.OP_WRITE);
+                                    // 业务线程更新关注事件后，唤醒可能仍在按旧状态等待的监听线程。
                                     selector.wakeup();
                                 }
                             });
@@ -131,17 +135,27 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                         }
 
                         if (key.isWritable()){
-                         // 读写操作是异步线程进行的，可能还没有处理完这下一次就又监听到了，导致重复处理，所以这里需要暂停监听
+                            // 写任务独占当前响应缓冲区，避免重复派发后多个线程竞争修改 position。
                             key.interestOps(0);
                             executorService.submit(new Runnable() {
+                                /**
+                                 * 尝试发送当前响应，未写完时保留写监听，全部写完后恢复读监听。
+                                 */
+                                @Override
                                 public void run() {
                                     SocketChannel clientClient = (SocketChannel) key.channel();
                                     ByteBuffer burrer = (ByteBuffer) key.attachment();
                                     try {
-                                        if (burrer.hasRemaining()){
-                                            clientClient.write(burrer);
+                                        clientClient.write(burrer);
+                                        if (burrer.hasRemaining()) {
+                                            // 非阻塞写可能只写入部分数据或返回 0，保留原缓冲区，等待下次可写后继续发送。
+                                            key.interestOps(SelectionKey.OP_WRITE);
+                                        } else {
+                                            // 全部写完才释放响应并恢复读监听，避免持续可写导致空转。
+                                            key.attach(null);
+                                            key.interestOps(SelectionKey.OP_READ);
                                         }
-                                        key.interestOps(SelectionKey.OP_READ);
+                                        // 跨线程修改关注事件后主动唤醒，使监听线程使用更新后的状态。
                                         selector.wakeup();
                                     } catch (IOException e) {
                                         throw new RuntimeException(e);
