@@ -128,7 +128,11 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                                             return;
                                         }
                                     } catch (IOException e) {
-                                        throw new RuntimeException(e);
+                                        // 直接记录异常并关闭当前连接，避免异常被 Future 隐藏、连接一直暂停监听。
+                                        System.err.println("读取客户端请求失败，关闭连接：" + clientClient);
+                                        e.printStackTrace();
+                                        closeClient(clientClient);
+                                        return;
                                     }
                                     buffer.flip();
                                     System.out.println("收到客户端请求："+new String(buffer.array(),0,readLen,StandardCharsets.UTF_8));
@@ -166,7 +170,10 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                                         // 跨线程修改关注事件后主动唤醒，使监听线程使用更新后的状态。
                                         selector.wakeup();
                                     } catch (IOException e) {
-                                        throw new RuntimeException(e);
+                                        // 写入失败后清理当前连接，不能恢复监听或继续发送这个响应。
+                                        System.err.println("写入客户端响应失败，关闭连接：" + clientClient);
+                                        e.printStackTrace();
+                                        closeClient(clientClient);
                                     }
                                 }
                             });
@@ -177,6 +184,23 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                 throw new RuntimeException(e);
             }
 
+        }
+
+        /**
+         * 关闭异常客户端连接，并通知 Selector 清理已取消的注册。
+         *
+         * @param clientClient 需要关闭的客户端通道
+         */
+        private void closeClient(SocketChannel clientClient) {
+            try {
+                clientClient.close();
+            } catch (IOException e) {
+                System.err.println("关闭客户端连接失败：" + clientClient);
+                e.printStackTrace();
+            } finally {
+                // 关闭通道会取消注册，跨线程关闭后需唤醒 Selector，及时处理取消操作。
+                selector.wakeup();
+            }
         }
     }
 
