@@ -23,8 +23,9 @@ public class NioSocketServerSelector {
             server.configureBlocking(false);
             server.register(selector,SelectionKey.OP_ACCEPT);
 
+            ByteBuffer buffer = ByteBuffer.allocate(1024);
             try {
-                while(true){
+                while (!Thread.currentThread().isInterrupted()) {
                     selector.select();
                     Set<SelectionKey> selectionKeys = selector.selectedKeys();
                     Iterator<SelectionKey> iterator = selectionKeys.iterator();
@@ -51,9 +52,9 @@ public class NioSocketServerSelector {
                             clientClient = (SocketChannel) key.channel();
 
                             if (key.isReadable()){
-                                ByteBuffer buffer = ByteBuffer.allocate(1024);
+                                buffer.clear();
                                 int readLen = clientClient.read(buffer);
-                                // -1 表示读到流末尾；表示通道已经被关闭，取消注册并关闭连接，避免反复收到读事件。
+                                // -1 表示对端发送方向已结束，本地通道仍需主动关闭，避免反复收到读事件。
                                 if (readLen == -1) {
                                     key.cancel();
                                     clientClient.close();
