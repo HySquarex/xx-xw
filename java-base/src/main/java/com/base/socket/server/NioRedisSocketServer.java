@@ -93,14 +93,20 @@ public class NioRedisSocketServer {
                                 if (resultBuffer.hasRemaining()) {
                                     try {
                                         clientClient.write(resultBuffer);
+                                        key.interestOps(SelectionKey.OP_WRITE);
                                     } catch (IOException e) {
                                         throw new RuntimeException(e);
                                     }
-                                }else{
+
+                                }
+                                if (resultBuffer.hasRemaining()) {
+                                    key.interestOps(SelectionKey.OP_WRITE);
+                                }
+                                else{
                                     key.interestOps(SelectionKey.OP_READ);
                                     // 切换事件的时候唤醒监听起，以达到对新事件进行监听的目的
-                                    key.selector().wakeup();
                                 }
+                                key.selector().wakeup();
 
                             }
                         });
