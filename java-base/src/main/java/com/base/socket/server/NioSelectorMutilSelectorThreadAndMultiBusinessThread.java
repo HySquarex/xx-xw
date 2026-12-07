@@ -12,12 +12,17 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Phaser;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 基于 Selector 的 NIO 服务端(io 多路复用+NIO)
- * 主线程接受连接，Worker 监听各自的 Selector，业务线程处理就绪连接的读写。
+ * 主线程接受连接，Worker 监听各自的 Selector，共享业务线程池处理就绪连接的读写。
  *
  * 监听 8000 端口，不处理拆包和粘包。
  */
@@ -26,13 +31,20 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
      * 启动服务并向可用 Worker 轮询分配连接，全部 Worker 退出后停止服务。
      *
      * @param args 未使用的启动参数
-     * @throws IOException 服务端初始化、接收连接或注册连接失败时抛出
+     * @throws IOException 服务端初始化、监听或接收连接失败时抛出
      */
     public static void main(String[] args) throws IOException {
         int workerCount = Runtime.getRuntime().availableProcessors();
+        // 所有 Worker 共用业务线程池，最多排队 1024 个任务，超出容量时拒绝提交。
+
         try (ServerSocketChannel server = ServerSocketChannel.open();
              Selector selector = Selector.open();
-             ExecutorService executorService = Executors.newFixedThreadPool(workerCount)) {
+             // 定义工作线程和业务处理线程
+             ExecutorService businessExecutorService = new ThreadPoolExecutor(
+                     workerCount, workerCount, 0L, TimeUnit.MILLISECONDS,
+                     new ArrayBlockingQueue<>(1024), new ThreadPoolExecutor.AbortPolicy());
+             ExecutorService workerExecutorService = Executors.newFixedThreadPool(workerCount)) {
+
             server.bind(new InetSocketAddress(8000));
             server.configureBlocking(false);
             server.register(selector, SelectionKey.OP_ACCEPT);
@@ -41,9 +53,9 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
             try {
                 // 小于线程数的时候创建工作线程
                 for (int workerIndex = 0; workerIndex < workerCount; workerIndex++) {
-                    BusinessHandler businessHandler = new BusinessHandler(selector);
+                    BusinessHandler businessHandler = new BusinessHandler(selector, businessExecutorService);
                     businessHandlers.add(businessHandler);
-                    executorService.execute(businessHandler);
+                    workerExecutorService.execute(businessHandler);
                 }
 
                 int sequence = 0;
@@ -74,17 +86,27 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                                         break;
                                     }
                                 }
+                            } catch (IOException e) {
+                                // 单个连接配置或注册失败只影响该连接，不能退出接收循环并停止全部 Worker。
+                                System.err.println("初始化客户端连接失败，关闭连接：" + clientClient);
+                                e.printStackTrace();
                             } finally {
                                 // 尚未交给 Worker 的连接必须由接收线程负责关闭。
                                 if (!registered) {
-                                    clientClient.close();
+                                    try {
+                                        clientClient.close();
+                                    } catch (IOException e) {
+                                        // 清理失败也只记录当前连接的异常，继续接收其他客户端。
+                                        System.err.println("关闭未注册的客户端连接失败：" + clientClient);
+                                        e.printStackTrace();
+                                    }
                                 }
                             }
                         }
                     }
                 }
             } finally {
-                // 先通知 Worker 退出，再由线程池的 close() 等待监听任务完成清理。
+                // 先停止 Worker；资源按声明的逆序关闭，等 Worker 清理完成后再关闭共享业务线程池。
                 for (BusinessHandler businessHandler : businessHandlers) {
                     businessHandler.stop();
                 }
@@ -93,20 +115,22 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
     }
 
     static class BusinessHandler implements Runnable{
-        private ExecutorService executorService;
-        private Selector selector;
+        private final ExecutorService executorService;
+        private final Selector selector;
         private final Selector acceptSelector;
+        private final Phaser pendingTasks = new Phaser(1);
         private volatile boolean running = true;
 
         /**
-         * 初始化 Worker 的监听资源及业务线程池。
+         * 初始化 Worker 的监听资源，使用由主线程统一管理的共享业务线程池。
          *
          * @param acceptSelector 接收连接的主 Selector，用于通知 Worker 退出
+         * @param executorService 所有 Worker 共用的业务线程池
          * @throws IOException 创建 Worker Selector 失败时抛出
          */
-        public BusinessHandler(Selector acceptSelector) throws IOException {
+        public BusinessHandler(Selector acceptSelector, ExecutorService executorService) throws IOException {
             selector = Selector.open();
-            executorService = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+            this.executorService = executorService;
             this.acceptSelector = acceptSelector;
         }
 
@@ -129,7 +153,7 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
         }
 
         /**
-         * 监听就绪事件，退出时停止接收连接并清理所属业务任务、连接及 Selector。
+         * 监听就绪事件，退出时停止接收连接，等待所属业务任务结束后清理连接及 Selector。
          */
         @Override
         public void run() {
@@ -146,7 +170,7 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                         if (key.isReadable()){
                             // 提交任务前暂停监听，避免业务线程尚未读走数据时重复派发同一连接。
                             key.interestOps(0);
-                            executorService.submit(new Runnable() {
+                            submitTask(key, new Runnable() {
                                 /**
                                  * 读取请求并准备响应，读到流末尾时关闭本地连接。
                                  */
@@ -193,7 +217,7 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                         if (key.isWritable()){
                             // 写任务独占当前响应缓冲区，避免重复派发后多个线程竞争修改 position。
                             key.interestOps(0);
-                            executorService.submit(new Runnable() {
+                            submitTask(key, new Runnable() {
                                 /**
                                  * 尝试发送当前响应，未写完时保留写监听，全部写完后恢复读监听。
                                  */
@@ -229,8 +253,8 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                 e.printStackTrace();
             } finally {
                 stop();
-                // 等待已提交的业务任务结束，避免清理连接时任务仍在访问 SelectionKey。
-                executorService.close();
+                // Worker 自身作为一个参与方，只等待自己的任务结束，不关闭其他 Worker 仍在使用的线程池。
+                pendingTasks.arriveAndAwaitAdvance();
                 for (SelectionKey key : selector.keys()) {
                     if (key.channel() instanceof SocketChannel clientClient) {
                         closeClient(clientClient);
@@ -243,9 +267,33 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                     System.err.println("关闭 Worker Selector 失败");
                     e.printStackTrace();
                 }
-                System.out.println("Worker 已退出，所属连接和业务线程池已清理");
+                System.out.println("Worker 已退出，所属连接和 Selector 已清理");
             }
 
+        }
+
+        /**
+         * 提交并跟踪当前 Worker 的业务任务，提交被拒绝时关闭对应连接。
+         *
+         * @param key 已暂停读写监听的客户端注册信息
+         * @param task 待读取请求或写入响应的业务任务
+         */
+        private void submitTask(SelectionKey key, Runnable task) {
+            pendingTasks.register();
+            try {
+                executorService.submit(() -> {
+                    try {
+                        task.run();
+                    } finally {
+                        pendingTasks.arriveAndDeregister();
+                    }
+                });
+            } catch (RejectedExecutionException e) {
+                pendingTasks.arriveAndDeregister();
+                // 提交前已暂停监听，拒绝后必须关闭连接，不能让连接挂起或让异常终止整个 Worker。
+                System.err.println("业务线程池已满或已关闭，拒绝任务并关闭连接：" + key.channel());
+                closeClient((SocketChannel) key.channel());
+            }
         }
 
         /**
