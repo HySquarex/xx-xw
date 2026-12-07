@@ -58,54 +58,75 @@ public class NioRedisSocketServer {
 
 
                     if (key.isReadable()) {
-                        Future<?> future = executorService.submit(new FutureTask(new Callable() {
+                        // 当iO 可读的时候异步交给线程池读取，并取消对通道监听，避免在读取期间重复感知可读事件并重复提交任务
+                        key.interestOps(0);
+                        Future<?> future = executorService.submit(new Callable() {
                             public String call() {
                                 SocketChannel clientClient = (SocketChannel) key.channel();
                                 ByteBuffer buffer = ByteBuffer.allocate(1024);
                                 int readLen = 0;
                                 try {
                                     readLen = clientClient.read(buffer);
+                                    if (readLen == -1) {
+                                        System.out.println("客户端关闭连接");
+                                    }else if (readLen ==0) {
+
+                                    }
                                 } catch (IOException e) {
                                     throw new RuntimeException(e);
                                 }
                                 buffer.flip();
                                 String msg = new String(buffer.array(), 0, readLen, StandardCharsets.UTF_8);
                                 System.out.println("收到客户端请求：" + msg);
-                                key.interestOps(key.interestOps()|SelectionKey.OP_WRITE);
                                 return msg;
                             }
-                        }));
+                        });
                         executeMap.put(future,key);
+                    }
 
+                    if (key.isWritable()) {
+                        key.interestOps(0);
+                        executorService.submit(new Runnable() {
+                            public void run() {
+                                SocketChannel clientClient = (SocketChannel) key.channel();
+                                ByteBuffer resultBuffer = (ByteBuffer) key.attachment();
+                                if (resultBuffer.hasRemaining()) {
+                                    try {
+                                        clientClient.write(resultBuffer);
+                                    } catch (IOException e) {
+                                        throw new RuntimeException(e);
+                                    }
+                                }else{
+                                    key.interestOps(SelectionKey.OP_READ);
+                                    // 切换事件的时候唤醒监听起，以达到对新事件进行监听的目的
+                                    key.selector().wakeup();
+                                }
+
+                            }
+                        });
                     }
 
 
 
                 }
 
+
+
                 Iterator<Future> mapIterator = executeMap.keySet().iterator();
                 while (mapIterator.hasNext()) {
                     Future future = mapIterator.next();
+
                     if (future.isDone()){
                         String clientMsg = (String)future.get();
                         System.out.println("模拟Redis主线程执行命令，命令内容："+clientMsg);
                         ByteBuffer serverResultBuffer = ByteBuffer.wrap("命令执行结果：aaa".getBytes(StandardCharsets.UTF_8));
                         SelectionKey key = executeMap.get(future);
-                        if (key.isWritable()) {
-                            executorService.submit(new Runnable() {
-                                public void run() {
-                                    SocketChannel clientClient = (SocketChannel) key.channel();
-                                    while (serverResultBuffer.hasRemaining()) {
-                                        try {
-                                            clientClient.write(serverResultBuffer);
-                                        } catch (IOException e) {
-                                            throw new RuntimeException(e);
-                                        }
-                                    }
+                        mapIterator.remove();
 
-                                }
-                            });
-                        }
+                        key.attach(serverResultBuffer);
+                        key.interestOps(SelectionKey.OP_WRITE);
+                        key.selector().wakeup();
+
                     }
                 }
             }
