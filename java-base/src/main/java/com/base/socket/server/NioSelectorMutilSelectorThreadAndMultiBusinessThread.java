@@ -99,6 +99,8 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                             continue;
                         }
                         if (key.isReadable()){
+                            // 读写操作是异步线程进行的，可能还没有处理完这下一次就又监听到了，导致重复处理，所以这里需要暂停监听
+                            key.interestOps(0);
                             executorService.submit(new Runnable() {
                                 public void run() {
                                     SocketChannel clientClient = (SocketChannel) key.channel();
@@ -111,6 +113,8 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                                             System.out.println("客户端通道已关闭");
                                             return;
                                         }else if (readLen == 0){
+                                            key.interestOps(SelectionKey.OP_READ);
+                                            selector.wakeup();
                                             return;
                                         }
                                     } catch (IOException e) {
@@ -118,15 +122,17 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                                     }
                                     buffer.flip();
                                     System.out.println("收到客户端请求："+new String(buffer.array(),0,readLen,StandardCharsets.UTF_8));
-                                    key.interestOps(SelectionKey.OP_WRITE);
                                     key.attach(ByteBuffer.wrap("这是服务端要回应的数据".getBytes(StandardCharsets.UTF_8)));
+                                    key.interestOps(SelectionKey.OP_WRITE);
                                     selector.wakeup();
                                 }
                             });
-
+                            continue;
                         }
 
                         if (key.isWritable()){
+                         // 读写操作是异步线程进行的，可能还没有处理完这下一次就又监听到了，导致重复处理，所以这里需要暂停监听
+                            key.interestOps(0);
                             executorService.submit(new Runnable() {
                                 public void run() {
                                     SocketChannel clientClient = (SocketChannel) key.channel();
