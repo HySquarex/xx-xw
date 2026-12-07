@@ -17,50 +17,77 @@ import java.util.concurrent.Executors;
 
 /**
  * 基于 Selector 的 NIO 服务端(io 多路复用+NIO)
- * 主线程负责接受客户端连接，当IO就绪的时候分发给业务线程进行处理
+ * 主线程接受连接，Worker 监听各自的 Selector，业务线程处理就绪连接的读写。
  *
- * 默认监听 7000 端口，也可通过第一个启动参数指定端口。
+ * 监听 8000 端口，不处理拆包和粘包。
  */
 public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
+    /**
+     * 启动服务并向可用 Worker 轮询分配连接，全部 Worker 退出后停止服务。
+     *
+     * @param args 未使用的启动参数
+     * @throws IOException 服务端初始化、接收连接或注册连接失败时抛出
+     */
     public static void main(String[] args) throws IOException {
-        ServerSocketChannel server = ServerSocketChannel.open();
-        Selector selector = Selector.open();
-        server.bind(new InetSocketAddress(8000));
-        server.configureBlocking(false);
-        server.register(selector,SelectionKey.OP_ACCEPT);
+        int workerCount = Runtime.getRuntime().availableProcessors();
+        try (ServerSocketChannel server = ServerSocketChannel.open();
+             Selector selector = Selector.open();
+             ExecutorService executorService = Executors.newFixedThreadPool(workerCount)) {
+            server.bind(new InetSocketAddress(8000));
+            server.configureBlocking(false);
+            server.register(selector, SelectionKey.OP_ACCEPT);
 
-        ExecutorService executorService = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
-        List<BusinessHandler> businessHandlers = new ArrayList<>();
-        // 先创建子线程，并让子线程跑起来，子线程也是死循环处理监听
-        for (int i = 0; i < Runtime.getRuntime().availableProcessors(); i++) {
-            BusinessHandler businessHandler = new BusinessHandler();
-            businessHandlers.add(businessHandler);
-            // 提交到线程池中让业务处理线程跑起来，这个线程跑起来之后会循环监听它里面注册的channel
-            executorService.execute(businessHandler);
-        }
-        Integer sequence = 0;
-        while(true){
-            selector.select();
-            Set<SelectionKey> selectionKeys = selector.selectedKeys();
-            Iterator<SelectionKey> iterator = selectionKeys.iterator();
-
-            while (iterator.hasNext()){
-                SelectionKey key = iterator.next();
-                iterator.remove();
-
-                if (key.isAcceptable()){
-                    ServerSocketChannel serverSocketChannel = (ServerSocketChannel) key.channel();
-                    SocketChannel clientClient = serverSocketChannel.accept();
-                    clientClient.configureBlocking(false);
-                    sequence++;
-
-                    // 添加到work线程的seletor的监听中去（也就是注册到了work 线程中的selector中），然后循环处理中的selector自然就能监听到了
-                    businessHandlers.get(sequence% businessHandlers.size()).addChannel(clientClient);
-
+            List<BusinessHandler> businessHandlers = new ArrayList<>();
+            try {
+                // 小于线程数的时候创建工作线程
+                for (int workerIndex = 0; workerIndex < workerCount; workerIndex++) {
+                    BusinessHandler businessHandler = new BusinessHandler(selector);
+                    businessHandlers.add(businessHandler);
+                    executorService.execute(businessHandler);
                 }
 
-
-
+                int sequence = 0;
+                while (!Thread.currentThread().isInterrupted()) {
+                    // Worker 退出时会唤醒主 Selector，全部退出后不再等待或接收新连接
+                    if (businessHandlers.stream().noneMatch(handler -> handler.running)) {
+                        System.err.println("全部 Worker 已退出，停止接收连接");
+                        break;
+                    }
+                    selector.select();
+                    Iterator<SelectionKey> iterator = selector.selectedKeys().iterator();
+                    while (iterator.hasNext()) {
+                        SelectionKey key = iterator.next();
+                        iterator.remove();
+                        if (key.isAcceptable()) {
+                            SocketChannel clientClient = server.accept();
+                            if (clientClient == null) {
+                                continue;
+                            }
+                            boolean registered = false;
+                            try {
+                                // 注册时再次确认 Worker 状态，已停止则继续尝试其他 Worker。
+                                for (int attempt = 0; attempt < businessHandlers.size(); attempt++) {
+                                    BusinessHandler businessHandler = businessHandlers.get(sequence);
+                                    sequence = (sequence + 1) % businessHandlers.size();
+                                    if (businessHandler.addChannel(clientClient)) {
+                                        registered = true;
+                                        break;
+                                    }
+                                }
+                            } finally {
+                                // 尚未交给 Worker 的连接必须由接收线程负责关闭。
+                                if (!registered) {
+                                    clientClient.close();
+                                }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                // 先通知 Worker 退出，再由线程池的 close() 等待监听任务完成清理。
+                for (BusinessHandler businessHandler : businessHandlers) {
+                    businessHandler.stop();
+                }
             }
         }
     }
@@ -68,23 +95,46 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
     static class BusinessHandler implements Runnable{
         private ExecutorService executorService;
         private Selector selector;
+        private final Selector acceptSelector;
+        private volatile boolean running = true;
 
-        public BusinessHandler() throws IOException {
-            executorService = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+        /**
+         * 初始化 Worker 的监听资源及业务线程池。
+         *
+         * @param acceptSelector 接收连接的主 Selector，用于通知 Worker 退出
+         * @throws IOException 创建 Worker Selector 失败时抛出
+         */
+        public BusinessHandler(Selector acceptSelector) throws IOException {
             selector = Selector.open();
+            executorService = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+            this.acceptSelector = acceptSelector;
         }
 
-        public void addChannel(SocketChannel socketChannel) throws IOException {
+        /**
+         * 向仍在运行的 Worker 注册连接，与停止操作同步以避免清理后又注册新连接。
+         *
+         * @param socketChannel 待交给当前 Worker 的客户端通道
+         * @return 注册成功返回 true，Worker 已停止时返回 false，由调用方继续分配或关闭
+         * @throws IOException 配置或注册连接失败时抛出
+         */
+        public synchronized boolean addChannel(SocketChannel socketChannel) throws IOException {
+            if (!running) {
+                return false;
+            }
             socketChannel.configureBlocking(false);
             socketChannel.register(selector,SelectionKey.OP_READ);
             // 跨线程注册不会自动结束当前 select()，需唤醒监听线程使新连接参与下一轮选择。
             selector.wakeup();
+            return true;
         }
 
+        /**
+         * 监听就绪事件，退出时停止接收连接并清理所属业务任务、连接及 Selector。
+         */
         @Override
         public void run() {
             try {
-                while(true){
+                while (running && !Thread.currentThread().isInterrupted()) {
                     selector.select();
                     Set<SelectionKey> selectionKeys = selector.selectedKeys();
                     Iterator<SelectionKey> iterator = selectionKeys.iterator();
@@ -92,13 +142,7 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                         SelectionKey key = iterator.next();
                         iterator.remove();
 
-                        if (key.isAcceptable()){
-                            ServerSocketChannel serverSocketChannel = (ServerSocketChannel) key.channel();
-                            SocketChannel clientClient = serverSocketChannel.accept();
-                            clientClient.configureBlocking(false);
-                            clientClient.register(selector,SelectionKey.OP_READ);
-                            continue;
-                        }
+                        // Worker 只注册已连接的 SocketChannel，接收新连接由主线程处理。
                         if (key.isReadable()){
                             // 提交任务前暂停监听，避免业务线程尚未读走数据时重复派发同一连接。
                             key.interestOps(0);
@@ -180,10 +224,37 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                         }
                     }
                 }
-            } catch (IOException e) {
-                throw new RuntimeException(e);
+            } catch (IOException | RuntimeException e) {
+                System.err.println("Worker 监听失败，停止当前 Worker 并清理连接");
+                e.printStackTrace();
+            } finally {
+                stop();
+                // 等待已提交的业务任务结束，避免清理连接时任务仍在访问 SelectionKey。
+                executorService.close();
+                for (SelectionKey key : selector.keys()) {
+                    if (key.channel() instanceof SocketChannel clientClient) {
+                        closeClient(clientClient);
+                    }
+                }
+                try {
+                    // Selector.close() 不会关闭客户端通道，必须先逐个关闭连接。
+                    selector.close();
+                } catch (IOException e) {
+                    System.err.println("关闭 Worker Selector 失败");
+                    e.printStackTrace();
+                }
+                System.out.println("Worker 已退出，所属连接和业务线程池已清理");
             }
 
+        }
+
+        /**
+         * 禁止注册新连接，并唤醒 Worker 和主线程以结束等待。
+         */
+        private synchronized void stop() {
+            running = false;
+            selector.wakeup();
+            acceptSelector.wakeup();
         }
 
         /**
