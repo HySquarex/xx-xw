@@ -103,6 +103,10 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                             // 提交任务前暂停监听，避免业务线程尚未读走数据时重复派发同一连接。
                             key.interestOps(0);
                             executorService.submit(new Runnable() {
+                                /**
+                                 * 读取请求并准备响应，读到流末尾时关闭本地连接。
+                                 */
+                                @Override
                                 public void run() {
                                     SocketChannel clientClient = (SocketChannel) key.channel();
                                     ByteBuffer buffer = ByteBuffer.allocate(1024);
@@ -110,10 +114,14 @@ public class NioSelectorMutilSelectorThreadAndMultiBusinessThread {
                                     try {
                                         readLen = clientClient.read(buffer);
 
-                                        if (readLen == -1){
-                                            System.out.println("客户端通道已关闭");
+                                        if (readLen == -1) {
+                                            // 对端结束发送不会自动关闭本地通道，需主动关闭以释放连接资源。
+                                            clientClient.close();
+                                            // 关闭通道会取消注册，唤醒 Selector 使其及时移除已取消的 key。
+                                            selector.wakeup();
+                                            System.out.println("客户端发送已结束，已关闭本地连接");
                                             return;
-                                        }else if (readLen == 0){
+                                        } else if (readLen == 0) {
                                             // 未读到数据时恢复读监听，不能让连接一直停留在暂停状态。
                                             key.interestOps(SelectionKey.OP_READ);
                                             selector.wakeup();
