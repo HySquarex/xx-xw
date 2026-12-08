@@ -2,8 +2,8 @@ package com.base.socket.server;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.nio.Buffer;
 import java.nio.ByteBuffer;
+import java.nio.channels.CancelledKeyException;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
@@ -12,136 +12,202 @@ import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 
 /**
- * 基于 Selector 的 NIO 服务端(io 多路复用+NIO)
- * 主线程负责接受客户端连接，当IO就绪的时候分发给业务线程进行处理
+ * 演示 Selector 服务端的线程分工：工作线程读写，主线程模拟执行命令。
  * <p>
- * 默认监听 7000 端口，也可通过第一个启动参数指定端口。
+ * 监听 8000 端口。这个示例把一次 read 当成一条请求，不处理 TCP 拆包和粘包。
  */
 public class NioRedisSocketServer {
+    /**
+     * 启动服务端事件循环。
+     *
+     * @param args 未使用的启动参数
+     * @throws IOException 服务端初始化或 Selector 监听失败时抛出
+     */
     public static void main(String[] args) throws IOException {
-
         try (ServerSocketChannel server = ServerSocketChannel.open();
-             Selector selector = Selector.open();) {
-
-
+             Selector selector = Selector.open()) {
             server.bind(new InetSocketAddress(8000));
             server.configureBlocking(false);
             server.register(selector, SelectionKey.OP_ACCEPT);
 
-
             ExecutorService executorService = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+            Map<FutureTask<String>, SelectionKey> executeMap = new ConcurrentHashMap<>();
+            try {
+                while (true) {
+                    selector.select();
+                    Set<SelectionKey> selectionKeys = selector.selectedKeys();
+                    Iterator<SelectionKey> iterator = selectionKeys.iterator();
+                    while (iterator.hasNext()) {
+                        SelectionKey key = iterator.next();
+                        iterator.remove();
 
-            Map<Future,SelectionKey> executeMap = new ConcurrentHashMap<>();
+                        if (!key.isValid()) {
+                            continue;
+                        }
 
-            while (true) {
-                selector.select();
-                Set<SelectionKey> selectionKeys = selector.selectedKeys();
-                Iterator<SelectionKey> iterator = selectionKeys.iterator();
-                while (iterator.hasNext()) {
-                    SelectionKey key = iterator.next();
-                    iterator.remove();
-
-                    if (!key.isValid()){
-                        continue;
-                    }
-
-                    if (key.isAcceptable()) {
-                        ServerSocketChannel serverSocketChannel = (ServerSocketChannel) key.channel();
-                        SocketChannel clientClient = serverSocketChannel.accept();
-                        clientClient.configureBlocking(false);
-                        clientClient.register(selector, SelectionKey.OP_READ);
-                        continue;
-                    }
-
-
-                    if (key.isReadable()) {
-                        // 当iO 可读的时候异步交给线程池读取，并取消对通道监听，避免在读取期间重复感知可读事件并重复提交任务
-                        key.interestOps(0);
-                        Future<?> future = executorService.submit(new Callable() {
-                            public String call() {
-                                SocketChannel clientClient = (SocketChannel) key.channel();
-                                ByteBuffer buffer = ByteBuffer.allocate(1024);
-                                int readLen = 0;
-                                try {
-                                    readLen = clientClient.read(buffer);
-                                    if (readLen == -1) {
-                                        System.out.println("客户端关闭连接");
-                                    }else if (readLen ==0) {
-
-                                    }
-                                } catch (IOException e) {
-                                    throw new RuntimeException(e);
-                                }
-                                buffer.flip();
-                                String msg = new String(buffer.array(), 0, readLen, StandardCharsets.UTF_8);
-                                System.out.println("收到客户端请求：" + msg);
-                                return msg;
+                        if (key.isAcceptable()) {
+                            ServerSocketChannel serverSocketChannel = (ServerSocketChannel) key.channel();
+                            SocketChannel clientChannel = serverSocketChannel.accept();
+                            if (clientChannel == null) {
+                                continue;
                             }
-                        });
-                        executeMap.put(future,key);
-                    }
+                            clientChannel.configureBlocking(false);
+                            clientChannel.register(selector, SelectionKey.OP_READ);
+                            continue;
+                        }
 
-                    if (key.isWritable()) {
-                        key.interestOps(0);
-                        executorService.submit(new Runnable() {
-                            public void run() {
-                                SocketChannel clientClient = (SocketChannel) key.channel();
-                                ByteBuffer resultBuffer = (ByteBuffer) key.attachment();
-                                if (resultBuffer.hasRemaining()) {
+                        if (key.isReadable()) {
+                            // 暂停当前连接的读事件，避免同一请求尚未处理完就重复提交读任务。
+                            key.interestOps(0);
+                            Callable<String> callTask = new Callable<>() {
+                                /**
+                                 * 从客户端读取一条演示请求。
+                                 *
+                                 * @return 请求内容；本次没有数据、连接关闭或读取失败时返回 null
+                                 */
+                                @Override
+                                public String call() {
+                                    SocketChannel clientChannel = (SocketChannel) key.channel();
+                                    ByteBuffer buffer = ByteBuffer.allocate(1024);
                                     try {
-                                        clientClient.write(resultBuffer);
-                                        key.interestOps(SelectionKey.OP_WRITE);
+                                        int readLength = clientChannel.read(buffer);
+                                        if (readLength == -1) {
+                                            // -1 表示客户端已关闭发送方向，这不是一条空命令。
+                                            System.out.println("客户端关闭连接");
+                                            closeClient(key);
+                                            return null;
+                                        }
+                                        if (readLength == 0) {
+                                            // 非阻塞 read 可能读到 0；恢复监听并跳过本次空读取。
+                                            key.interestOps(SelectionKey.OP_READ);
+                                            return null;
+                                        }
+
+                                        // shortcut: 一次 read 按一条演示请求处理；讲 TCP 消息边界时再加入协议分帧和连接缓冲。
+                                        buffer.flip();
+                                        String message = new String(buffer.array(), 0, readLength, StandardCharsets.UTF_8);
+                                        System.out.println("收到客户端请求：" + message);
+                                        return message;
                                     } catch (IOException e) {
-                                        throw new RuntimeException(e);
+                                        // 单连接读失败只关闭当前连接，避免它的异常结束整个服务循环。
+                                        System.out.println("客户端读取失败：" + e.getMessage());
+                                        closeClient(key);
+                                        return null;
                                     }
+                                }
+                            };
+                            FutureTask<String> futureTask = new FutureTask<>(callTask) {
+                                /**
+                                 * 读取任务完成后唤醒主线程处理结果。
+                                 */
+                                @Override
+                                protected void done() {
+                                    // Future 已完成后再唤醒，主线程醒来即可读取结果。
+                                    selector.wakeup();
+                                }
+                            };
+                            executeMap.put(futureTask, key);
+                            executorService.execute(futureTask);
+                            // 当前 key 的读事件已交给工作线程处理，本轮不再访问它的就绪状态。
+                            continue;
+                        }
 
+                        if (key.isWritable()) {
+                            // 暂停当前连接的写事件，避免一个响应被并发提交多个写任务。
+                            key.interestOps(0);
+                            executorService.execute(new Runnable() {
+                                /**
+                                 * 写出响应，并按剩余数据恢复下一次关注的事件。
+                                 */
+                                @Override
+                                public void run() {
+                                    SocketChannel clientChannel = (SocketChannel) key.channel();
+                                    ByteBuffer resultBuffer = (ByteBuffer) key.attachment();
+                                    try {
+                                        clientChannel.write(resultBuffer);
+                                        if (resultBuffer.hasRemaining()) {
+                                            // 非阻塞写可能只写出一部分，保留 buffer 进度并等待下一次可写事件。
+                                            key.interestOps(SelectionKey.OP_WRITE);
+                                        } else {
+                                            System.out.println("服务端响应：" + new String(resultBuffer.array(), StandardCharsets.UTF_8));
+                                            key.attach(null);
+                                            key.interestOps(SelectionKey.OP_READ);
+                                        }
+                                    } catch (IOException | CancelledKeyException e) {
+                                        // 写失败或连接已取消时清理当前连接，避免它停留在暂停状态。
+                                        System.out.println("客户端写入失败：" + e.getMessage());
+                                        closeClient(key);
+                                    } finally {
+                                        // 工作线程改了关注事件后唤醒可能阻塞在 select 的主线程。
+                                        selector.wakeup();
+                                    }
                                 }
-                                if (resultBuffer.hasRemaining()) {
-                                    key.interestOps(SelectionKey.OP_WRITE);
-                                }
-                                else{
-                                    key.interestOps(SelectionKey.OP_READ);
-                                    // 切换事件的时候唤醒监听起，以达到对新事件进行监听的目的
-                                }
-                                key.selector().wakeup();
-
-                            }
-                        });
+                            });
+                        }
                     }
 
+                    Iterator<FutureTask<String>> mapIterator = executeMap.keySet().iterator();
+                    while (mapIterator.hasNext()) {
+                        FutureTask<String> futureTask = mapIterator.next();
+                        if (!futureTask.isDone()) {
+                            continue;
+                        }
 
-
-                }
-
-
-
-                Iterator<Future> mapIterator = executeMap.keySet().iterator();
-                while (mapIterator.hasNext()) {
-                    Future future = mapIterator.next();
-
-                    if (future.isDone()){
-                        String clientMsg = (String)future.get();
-                        System.out.println("模拟Redis主线程执行命令，命令内容："+clientMsg);
-                        ByteBuffer serverResultBuffer = ByteBuffer.wrap("命令执行结果：aaa".getBytes(StandardCharsets.UTF_8));
-                        SelectionKey key = executeMap.get(future);
+                        SelectionKey key = executeMap.get(futureTask);
                         mapIterator.remove();
+                        String clientMessage;
+                        try {
+                            clientMessage = futureTask.get();
+                        } catch (ExecutionException e) {
+                            // 读取任务的意外异常也只影响对应客户端。
+                            System.out.println("客户端请求处理失败：" + e.getCause().getMessage());
+                            closeClient(key);
+                            continue;
+                        }
+                        if (clientMessage == null) {
+                            continue;
+                        }
 
+                        System.out.println("模拟 Redis 主线程执行命令，命令内容：" + clientMessage);
+                        ByteBuffer serverResultBuffer = ByteBuffer.wrap("命令执行结果：aaa".getBytes(StandardCharsets.UTF_8));
                         key.attach(serverResultBuffer);
                         key.interestOps(SelectionKey.OP_WRITE);
-                        key.selector().wakeup();
-
+                        // 主线程会继续进入 select，无需在这里唤醒自己。
+                    }
+                }
+            } finally {
+                executorService.shutdownNow();
+                for (SelectionKey key : selector.keys()) {
+                    if (key.channel() instanceof SocketChannel) {
+                        closeClient(key);
                     }
                 }
             }
-        } catch (ExecutionException e) {
-            throw new RuntimeException(e);
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new RuntimeException(e);
         }
     }
 
-
+    /**
+     * 取消客户端通道的 Selector 注册并关闭通道。
+     *
+     * @param key 客户端通道对应的选择键
+     */
+    private static void closeClient(SelectionKey key) {
+        key.cancel();
+        try {
+            key.channel().close();
+        } catch (IOException e) {
+            System.out.println("关闭客户端连接失败：" + e.getMessage());
+        }
+    }
 }
